@@ -74,10 +74,16 @@ Ordered by what matters before this stops being a "milestone" and becomes a wall
 ## 🟡 Platform / release
 
 9. **iOS** — same Capacitor project, `npx cap add ios`; the shim is platform-neutral.
-10. **Release build** — keystore, `minifyEnabled`, ProGuard/R8 for the thin Java
-    shell, `cap build android`. (Debug APK only today; no store submission.)
-11. **Split APKs / ABI targeting** — the current universal debug APK is fine for
-    sideloading; ship per-ABI bundles for the Play Store.
+10. **Release build** — **DONE (Milestone 5).** Signed release AAB + APK with
+    `minifyEnabled` + `shrinkResources` + R8 keep rules for the reflective
+    Capacitor/Keystore/Tink/Biometric paths, and a release keystore held **outside**
+    the repo. Full details, sizes, and reproduce steps: **[RELEASE.md](./RELEASE.md)**.
+    No store submission. ⚠️ **Back up the keystore + password — losing them means no
+    future updates.**
+11. **Split APKs / ABI targeting** — **DONE (config) / N-A (size).** Per-ABI splits
+    (`armeabi-v7a`, `arm64-v8a`, `x86_64`) + universal APK are enabled, but the app
+    ships **zero native `.so`** (bulk is WASM in `assets/www`), so the split APKs are
+    byte-identical — ABI splits do not reduce size here. See [RELEASE.md](./RELEASE.md) §4.
 12. **DPR/safe-area polish** — `mobile.css` handles safe-area insets and full
     width; give the bottom nav a real height and verify on notched devices.
 

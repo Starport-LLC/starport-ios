@@ -1,5 +1,18 @@
 apply plugin: 'com.android.application'
 
+// --- Release signing -------------------------------------------------
+// Credentials live OUTSIDE the repo (never committed). Build locally with
+// the external props file, or in CI via the STARPORT_KEYSTORE_PROPS env
+// var pointing at an equivalent properties file. If the file is absent
+// (e.g. a fresh clone / CI without secrets) the release variant simply
+// builds unsigned rather than failing the whole build.
+def keystorePropsFile = file(System.getenv('STARPORT_KEYSTORE_PROPS') ?: '/root/starport-keys/keystore.properties')
+def keystoreProps = new Properties()
+def hasReleaseSigning = keystorePropsFile.exists()
+if (hasReleaseSigning) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace = "io.starport.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +20,12 @@ android {
         applicationId "io.starport.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // First store release. versionName mirrors the wallet's semver
+        // (package.json / www/manifest.json carry 0.1.0[.26]); versionCode
+        // is the Play Store monotonic integer and starts at 1 for the
+        // first upload.
         versionCode 1
-        versionName "1.0"
+        versionName "0.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +33,53 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            // Keep debug builds as they were (no minification, debuggable).
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    // Per-ABI split APKs for sideloading. NOTE: this wallet ships no native
+    // .so libraries (the large binaries are WASM inside assets/www), so the
+    // split APKs are effectively identical in size — the Play Store AAB is
+    // the real deliverable and bundletool handles any future native splits.
+    // AGP 8.x cannot build per-ABI split APKs and an AAB in the same
+    // invocation (issuetracker 402800800). Gate splits behind -PabiSplits
+    // so `bundleRelease -PabiSplits=false` builds the AAB cleanly while
+    // `assembleRelease` (default) still emits the per-ABI + universal APKs.
+    def abiSplitsEnabled = project.hasProperty('abiSplits') ? project.property('abiSplits').toBoolean() : true
+    splits {
+        abi {
+            enable abiSplitsEnabled
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+            universalApk true
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module']
         }
     }
 }
