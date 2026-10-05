@@ -33,6 +33,13 @@ await ctx.exposeFunction('__prefsGet', (k) => (prefs.has(k) ? prefs.get(k) : nul
 await ctx.exposeFunction('__prefsSet', (k, v) => { prefs.set(k, v); });
 await ctx.exposeFunction('__prefsRemove', (k) => { prefs.delete(k); });
 await ctx.exposeFunction('__prefsClear', () => { prefs.clear(); });
+// SecureVault mock (Keystore-backed at runtime) — separate Map for secrets.
+const secure = new Map();
+await ctx.exposeFunction('__secureKeys', () => [...secure.keys()]);
+await ctx.exposeFunction('__secureGet', (k) => (secure.has(k) ? secure.get(k) : null));
+await ctx.exposeFunction('__secureSet', (k, v) => { secure.set(k, v); });
+await ctx.exposeFunction('__secureRemove', (k) => { secure.delete(k); });
+await ctx.exposeFunction('__secureClear', () => { secure.clear(); });
 await ctx.addInitScript(() => {
   window.Capacitor = {
     isNativePlatform: () => true,
@@ -44,6 +51,14 @@ await ctx.addInitScript(() => {
         set: async ({ key, value }) => { await window.__prefsSet(key, value); },
         remove: async ({ key }) => { await window.__prefsRemove(key); },
         clear: async () => { await window.__prefsClear(); },
+      },
+      SecureVault: {
+        keys: async () => ({ keys: await window.__secureKeys() }),
+        get: async ({ key }) => ({ value: await window.__secureGet(key) }),
+        set: async ({ key, value }) => { await window.__secureSet(key, value); },
+        remove: async ({ key }) => { await window.__secureRemove(key); },
+        clear: async () => { await window.__secureClear(); },
+        isAvailable: async () => ({ available: true }),
       },
     },
   };

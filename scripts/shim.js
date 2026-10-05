@@ -13,6 +13,13 @@
  * Mapping summary (chrome.* -> mobile):
  *   chrome.storage.local.*      -> in-memory Map, persisted to @capacitor/preferences
  *                                  (with a localStorage mirror as a fast, race-free cache).
+ *                                  SENSITIVE keys (vault blob, accounts, passphrase,
+ *                                  API keys — see isSensitive()) are instead routed to
+ *                                  the native SecureVault plugin = Android-Keystore-backed
+ *                                  EncryptedSharedPreferences. They are NEVER written to
+ *                                  plain Preferences or the localStorage mirror. A legacy
+ *                                  plaintext copy is migrated into SecureVault on first
+ *                                  hydrate and purged from the plain store.
  *   chrome.storage.session.*    -> in-memory Map only (memory-backed; cleared on app
  *                                  restart, which is exactly the extension's contract and
  *                                  also enforces re-unlock on device restart).
@@ -63,6 +70,54 @@
     });
   }
 
+  // Native SecureVault plugin: Android Keystore-backed EncryptedSharedPreferences.
+  // Same JS shape as Preferences (get/set/remove/clear/keys). Resolved lazily so a
+  // not-yet-ready bridge is never latched onto. Absent on desktop/dev, where the
+  // shim transparently falls back to plain Preferences (same as before).
+  function secureVault() {
+    try {
+      return (
+        (globalThis.Capacitor &&
+          globalThis.Capacitor.Plugins &&
+          globalThis.Capacitor.Plugins.SecureVault) ||
+        null
+      );
+    } catch (e) { return null; }
+  }
+  function waitForSecureVault(timeoutMs) {
+    return new Promise(function (resolve) {
+      var deadline = Date.now() + (timeoutMs || 0);
+      (function poll() {
+        var p = secureVault();
+        if (p) return resolve(p);
+        if (Date.now() >= deadline) return resolve(null);
+        setTimeout(poll, 50);
+      })();
+    });
+  }
+
+  // ------------------------------------------------------------------ security
+  // Which chrome.storage.local keys hold secrets and must be encrypted at rest
+  // by the Keystore-backed store. Two belts: an explicit allowlist of the keys
+  // the wallet uses today, plus a name pattern so future secret keys are covered
+  // by default. Everything else (UI state, last-viewed network, caches) stays in
+  // plain Preferences.
+  var SECURE_EXACT = {
+    'starport_vault': 1,             // sealed (PBKDF2+AES-GCM) mnemonic vault
+    'starport_accounts': 1,          // account registry (carries sealed seed/key blobs)
+    'starport_passphrase_blob': 1,   // sealed BIP-39 passphrase
+    'starport_has_passphrase': 1,    // flag coupled to the passphrase blob
+    'starport_trongrid_key': 1,      // TronGrid API key
+    'starport_unisat_key': 1         // UniSat API key
+  };
+  var SECURE_PATTERN = /(^|_)(vault|mnemonic|seed|passphrase|privkey|rawkey|secret|api_?key|key)(_|$)/i;
+  function isSensitive(key) {
+    if (!key) return false;
+    var k = String(key);
+    if (SECURE_EXACT[k]) return true;
+    return SECURE_PATTERN.test(k);
+  }
+
   function event() {
     var set = new Set();
     return {
@@ -78,34 +133,110 @@
   var LS_CACHE = 'starport_mobile_ls_cache_v1';
   var store = new Map();
 
+  // Secrets found in a legacy mirror are NOT loaded directly; they are held for
+  // migration into SecureVault during hydration (then dropped from the mirror).
+  var pendingMigration = [];
   try {
     var cached = JSON.parse(localStorage.getItem(LS_CACHE) || '{}');
-    Object.keys(cached).forEach(function (k) { store.set(k, cached[k]); });
+    Object.keys(cached).forEach(function (k) {
+      if (isSensitive(k)) { pendingMigration.push([k, cached[k]]); return; }
+      store.set(k, cached[k]);
+    });
   } catch (e) { /* first run */ }
 
-  function snapshot() { return Object.fromEntries(store); }
+  // The localStorage mirror is a cold-start CACHE, never a home for secrets:
+  // sensitive keys are excluded so the vault blob never lands in WebView
+  // localStorage (which is itself a plain file on disk).
+  function snapshot() {
+    var out = {};
+    store.forEach(function (v, k) { if (!isSensitive(k)) out[k] = v; });
+    return out;
+  }
   function writeCache() { try { localStorage.setItem(LS_CACHE, JSON.stringify(snapshot())); } catch (e) { console.warn('[shim] localStorage cache write failed', e); } }
-  function toPrefs(key, value) { var p = prefs(); if (p) { try { p.set({ key: key, value: JSON.stringify(value) }).catch(function () {}); } catch (e) {} } }
-  function delPrefs(key) { var p = prefs(); if (p) { try { p.remove({ key: key }).catch(function () {}); } catch (e) {} } }
 
-  // Hydrate from the native store. Every get/set awaits this, so there is no
-  // race between the first UI read and the store becoming available.
+  // Route a write to the correct backend. Sensitive keys go to the Keystore-backed
+  // plugin and any legacy plaintext copy is purged from plain Preferences.
+  function toPrefs(key, value) {
+    var json = JSON.stringify(value);
+    var s = secureVault();
+    if (isSensitive(key) && s) {
+      try { s.set({ key: key, value: json }).catch(function () {}); } catch (e) {}
+      var p = prefs(); // purge any pre-upgrade plaintext residue
+      if (p) { try { p.remove({ key: key }).catch(function () {}); } catch (e) {} }
+      return;
+    }
+    var p2 = prefs();
+    if (p2) { try { p2.set({ key: key, value: json }).catch(function () {}); } catch (e) {} }
+  }
+  function delPrefs(key) {
+    var s = secureVault();
+    if (isSensitive(key) && s) { try { s.remove({ key: key }).catch(function () {}); } catch (e) {} }
+    // Always clear the plain store too — no plaintext residue for sensitive keys.
+    var p = prefs();
+    if (p) { try { p.remove({ key: key }).catch(function () {}); } catch (e) {} }
+  }
+
+  // Hydrate from the native stores. Every get/set awaits this, so there is no
+  // race between the first UI read and the stores becoming available. Sensitive
+  // keys come from SecureVault; the rest from Preferences; legacy plaintext
+  // secrets found in Preferences/localStorage are migrated into SecureVault.
   var localReady = (async function () {
-    var p = await waitForPreferences(3000);
-    if (!p) return; // browser/dev fallback: localStorage mirror is the store
-    try {
-      var res = await p.keys();
-      var keys = (res && res.keys) || [];
-      for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        if (store.has(k)) continue; // the localStorage mirror is newer/applied already
-        var got = await p.get({ key: k });
-        if (got && typeof got.value === 'string') {
-          try { store.set(k, JSON.parse(got.value)); } catch (e) {}
-        }
+    // (a) migrate secrets stashed from a pre-upgrade localStorage mirror
+    if (pendingMigration.length) {
+      var svm = await waitForSecureVault(3000);
+      for (var m = 0; m < pendingMigration.length; m++) {
+        var mk = pendingMigration[m][0], mv = pendingMigration[m][1];
+        if (!store.has(mk)) store.set(mk, mv);
+        if (svm) { try { await svm.set({ key: mk, value: JSON.stringify(mv) }); } catch (e) {} }
+        else { toPrefs(mk, mv); } // no Keystore backend (dev): keep legacy behaviour
       }
-      writeCache();
-    } catch (e) { console.warn('[shim] Preferences hydrate failed', e); }
+      pendingMigration.length = 0;
+    }
+
+    // (b) plain Preferences -> in-memory map (migrating any plaintext secrets out)
+    var p = await waitForPreferences(3000);
+    if (p) {
+      try {
+        var res = await p.keys();
+        var keys = (res && res.keys) || [];
+        var sv = keys.some(isSensitive) ? await waitForSecureVault(3000) : secureVault();
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i];
+          var got = await p.get({ key: k });
+          var raw = got && typeof got.value === 'string' ? got.value : null;
+          if (raw == null) continue;
+          if (isSensitive(k)) {
+            // upgrade path: move a pre-upgrade plaintext secret into SecureVault
+            if (sv) {
+              try { await sv.set({ key: k, value: raw }); await p.remove({ key: k }); } catch (e) {}
+            }
+            if (store.has(k)) continue;
+            try { store.set(k, JSON.parse(raw)); } catch (e) {}
+            continue;
+          }
+          if (store.has(k)) continue; // the localStorage mirror is newer/applied already
+          try { store.set(k, JSON.parse(raw)); } catch (e) {}
+        }
+      } catch (e) { console.warn('[shim] Preferences hydrate failed', e); }
+    }
+
+    // (c) SecureVault -> in-memory map
+    var sv2 = await waitForSecureVault(3000);
+    if (sv2) {
+      try {
+        var sres = await sv2.keys();
+        var skeys = (sres && sres.keys) || [];
+        for (var j = 0; j < skeys.length; j++) {
+          var sk = skeys[j];
+          if (store.has(sk)) continue;
+          var sgot = await sv2.get({ key: sk });
+          if (sgot && typeof sgot.value === 'string') {
+            try { store.set(sk, JSON.parse(sgot.value)); } catch (e) {}
+          }
+        }
+      } catch (e) { console.warn('[shim] SecureVault hydrate failed', e); }
+    }
+    writeCache();
   })();
 
   // ------------------------------------------------------------- session area
@@ -177,7 +308,11 @@
           var changes = {};
           map.forEach(function (v, k) { changes[k] = { oldValue: v }; });
           map.clear();
-          if (persistent) { writeCache(); var p = prefs(); if (p) { try { p.clear().catch(function () {}); } catch (e) {} } }
+          if (persistent) {
+            writeCache();
+            var p = prefs(); if (p) { try { p.clear().catch(function () {}); } catch (e) {} }
+            var s = secureVault(); if (s) { try { s.clear().catch(function () {}); } catch (e) {} }
+          }
           fireChanges(name, changes);
         });
       },

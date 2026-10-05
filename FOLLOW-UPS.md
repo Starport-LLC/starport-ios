@@ -2,21 +2,34 @@
 
 Ordered by what matters before this stops being a "milestone" and becomes a wallet.
 
+## ✅ Done — before real funds
+
+0. **Native secure key storage (Android Keystore)** — **DONE (Milestone 2).**
+   A native `SecureVault` Capacitor plugin writes the sensitive keys (sealed
+   vault blob, account registry, passphrase, API keys) to
+   `EncryptedSharedPreferences` wrapped by an Android-Keystore `MasterKey`
+   (AES-256-GCM; StrongBox/TEE when available). The shim routes those keys there
+   and keeps them out of plain Preferences *and* the localStorage mirror; legacy
+   plaintext secrets are migrated and purged. `allowBackup` is off. Full detail +
+   device test steps: **[SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md)**.
+
+   *Residual:* the native path is build-verified but **not** run on a device yet
+   (no emulator on the host) — see item 13. Also note `androidx.security:security-crypto`
+   is **deprecated upstream**; a future pass should replace the wrapping step with a
+   direct `KeyGenParameterSpec` AES-GCM key + per-value AEAD, or a maintained alternative.
+
 ## 🔴 Before real funds
 
-1. **Native secure key storage (Android Keystore).** Today the encrypted vault
-   (`vault.ts` blob) sits in `@capacitor/preferences` = plain `SharedPreferences`.
-   The password is the only wall, and offline brute-force of the ciphertext is
-   possible. Replace with an EncryptedSharedPreferences / Keystore-wrapped key
-   (or StrongBox-backed) so the key material is hardware-bound. This is the single
-   most important gap vs. the honest threat model already documented in `vault.ts`.
+1. **Biometric unlock.** Wire `androidx.biometric` + `BiometricPrompt`, and (optionally)
+   gate the Keystore key with `setUserAuthenticationRequired(true)` so a fingerprint/face
+   is required before the vault key is usable, with a device-credential/password fallback.
+   Design + exact steps are in
+   [SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md#follow-up-not-implemented-biometric-unlock).
+   Deliberately deferred: it cannot be verified on this host and a bug could lock users out.
 
-2. **Biometric unlock.** Wire `androidx.biometric` to gate unlock (and optionally
-   wrap the vault key in the Keystore user-auth requirement).
-
-3. **Cleartext / backup hygiene.** Set `android:allowBackup="false"` (or exclude
-   the Preferences file from Auto Backup) so the vault isn't swept into Google
-   cloud backups unencrypted. Add a `network_security_config` if any RPC is http.
+2. **Cleartext / network hygiene.** `allowBackup`/`dataExtractionRules` are **done** (item 0).
+   Still to do: add a `network_security_config` if any RPC is `http:` (WebView currently
+   allows mixed content per `capacitor.config.json`).
 
 ## 🟠 Feature parity (later milestones)
 
@@ -48,11 +61,14 @@ Ordered by what matters before this stops being a "milestone" and becomes a wall
 
 ## 🟢 Verification gaps in this milestone
 
-13. **On-device run** — the flow was verified in desktop Chromium with a
-    Node-backed mock of `@capacitor/preferences` (see `test/smoke.mjs`), because
-    this build host has no Android emulator/device. The native Preferences bridge
-    itself was **not** exercised on a real device. Install the APK on a physical
-    Android phone (or an emulator) and re-run the create/import/unlock flow.
+13. **On-device run** — the flow was verified in desktop Chromium with
+    Node-backed mocks of `@capacitor/preferences` + `SecureVault` (see
+    `test/smoke.mjs`). Because this build host has no Android emulator/device
+    (no emulator binary, no system images — KVM is present but no AVD), the native
+    Preferences **and** Keystore bridges were **not** exercised on real hardware.
+    Install the APK on a physical Android phone (or an emulator) and re-run
+    create/import/unlock, then inspect `shared_prefs/` — the exact commands are in
+    [SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md#manual-on-device-test-steps).
 14. **WASM under the Android WebView** — Chrome desktop instantiated both WASMs;
     confirm the same under the system WebView (`application/wasm` MIME is served
     by Capacitor's asset loader; the Emscripten loader falls back to ArrayBuffer

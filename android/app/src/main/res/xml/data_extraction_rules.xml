@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Starport: no cloud backup, no device-to-device transfer of app data.
+
+  android:allowBackup="false" already disables Auto Backup, but on API 31+ the
+  <data-extraction-rules> below are the explicit, per-domain statement of the
+  same intent (belt and braces). The sealed vault lives in EncryptedSharedPreferences
+  ("starport_secure_vault"), whose AES key is in the Android Keystore; the Keystore
+  key is NOT backed up, so a restored copy on a new device would be undecryptable
+  anyway. Worse, the encrypted blob would still leak material to the cloud. So we
+  exclude everything.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="root" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="root" path="." />
+    </device-transfer>
+</data-extraction-rules>

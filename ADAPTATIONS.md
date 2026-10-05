@@ -18,17 +18,20 @@ code change in `popup.js`; the shim implements the API surface faithfully.
 
 | chrome API | Mobile implementation |
 |---|---|
-| `chrome.storage.local.get/set/remove/clear/getBytesInUse` | In-memory `Map` (authoritative working set) **persisted to `@capacitor/preferences`** with a `localStorage` mirror as a fast, race-free cold-start cache. Promise-based, matching Chrome's shapes: `get(string\|array\|object\|null)`, `set` (undefined ⇒ delete), `remove`, change events. |
+| `chrome.storage.local.get/set/remove/clear/getBytesInUse` | In-memory `Map` (authoritative working set) **persisted to two native backends**, with a `localStorage` mirror as a fast, race-free cold-start cache. **Sensitive keys** (vault blob, account registry, passphrase, API keys — see `isSensitive()` in `shim.js`) go to the **`SecureVault`** plugin = Android-Keystore-backed `EncryptedSharedPreferences`; **everything else** goes to `@capacitor/preferences` (plain `SharedPreferences`). Promise-based, matching Chrome's shapes: `get(string\|array\|object\|null)`, `set` (undefined ⇒ delete), `remove`, change events. See [SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md). |
 | `chrome.storage.session.get/set/remove` | In-memory `Map` **only** — deliberately *not* persisted, matching the extension's contract ("memory-backed, cleared when the browser closes"). On device this means the unlocked session is cleared on app restart ⇒ **re-unlock required**, which is the correct wallet behaviour. |
 | `chrome.storage.onChanged.addListener/removeListener` | Real fan-out: fires `(changes, areaName)` with `{oldValue,newValue}` per key. The lock-on-session-clear behaviour depends on this. |
 | `chrome.storage.sync` | Aliased to `local` (unused by the wallet). |
 
-Persistence detail: values are stored as JSON in Preferences (Preferences only
-holds strings). The **in-memory Map keeps the live objects intact within a
+Persistence detail: values are stored as JSON strings in both backends (both only
+hold strings). The **in-memory Map keeps the live objects intact within a
 session**; JSON round-trip only happens across restarts. Hydration awaits are
-wired into every `get`/`set`, so the first UI read never races the store
-becoming available. If nothing was ever written to Preferences, the sync
-`localStorage` cache bootstraps instantly.
+wired into every `get`/`set`, so the first UI read never races the stores becoming
+available. If nothing was ever written to Preferences, the sync `localStorage`
+cache bootstraps instantly. **Secrets are excluded from the `localStorage` mirror**
+(it is a plain on-disk file too), and any pre-upgrade plaintext secret found in
+Preferences or the old mirror is migrated into `SecureVault` and purged on first
+hydrate.
 
 ## 2. Runtime / WASM loading
 

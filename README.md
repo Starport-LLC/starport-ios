@@ -3,19 +3,25 @@
 Capacitor shell that wraps the existing **Starport** Chrome MV3 self-custody
 wallet (`../starport-extension`) into a native Android app.
 
-**Milestone 1 (this build): a working debug APK that runs the real wallet UI.**
+**Milestone 2 (this build): + Android Keystore encryption-at-rest for the vault.**
 
-- Built APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **95 MB**
-- `sha256: 39449388b88556d15f22d905727bdb9ea14477625725c47249393c8923f27ecc`
+- Built APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **~98 MiB**
+- `sha256: f4e37c2c3b5c3f5bc99aa01aca89cee83527fcb8795901601791052560590d6a`
 - Web layer: the extension's built `dist/` copied verbatim into `www/` (the same
   `popup.js`, `wallet-core.wasm`, `cardano_serialization_lib_bg.wasm`,
   `zcash-engine/`, icons, assets) plus a `chrome.*` shim and a mobile `index.html`.
+- Secrets (the sealed vault blob, account registry, passphrase, API keys) are now
+  routed by the shim into a native **`SecureVault`** Capacitor plugin backed by
+  **`EncryptedSharedPreferences` + an Android-Keystore `MasterKey`** — i.e. the
+  vault is encrypted at rest a second time with a hardware-bound key. UI state
+  stays in plain Preferences. See **[SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md)**.
 - Package: `io.starport.mobile` · minSdk 24 · target/compileSdk 36 · Capacitor 8.5.2.
 
 > ⚠️ **Disposable test wallets only.** This is a development milestone. Do not
-> put real funds in it. Keys are encrypted with the extension's PBKDF2-600k vault
-> and stored in `@capacitor/preferences` (plain SharedPreferences) — see
-> *Follow-ups* for the Android Keystore work that must land before real use.
+> put real funds in it. Keys are password-encrypted (PBKDF2-600k + AES-GCM) **and**
+> wrapped at rest by the Android Keystore, and `allowBackup` is off — but the
+> device-level Keystore path has **not yet been exercised on real hardware**
+> (no emulator on the build host). Verify on a device before trusting it.
 
 ---
 
@@ -54,8 +60,11 @@ starport-mobile/
 │   └── shim.js                # the chrome.* -> Capacitor compatibility layer
 ├── www/                       # assembled web layer (generated; = extension dist + shim)
 ├── android/                   # Capacitor Android project (gradle)
+│   └── app/src/main/java/io/starport/mobile/
+│       ├── MainActivity.java          # registers the SecureVault plugin
+│       └── SecureVaultPlugin.java     # EncryptedSharedPreferences (Keystore) bridge
 ├── test/
-│   ├── smoke.mjs              # end-to-end wallet flow in Chromium (create/import/persist/unlock)
+│   ├── smoke.mjs              # end-to-end wallet flow in Chromium (create/import/persist/unlock/migrate)
 │   └── shots.mjs              # screenshot evidence generator
 └── evidence-0*.png            # onboarding / mnemonic / verify / home screenshots
 ```
@@ -71,12 +80,18 @@ Node-backed mock of `@capacitor/preferences`, all network blocked):
 | **Create** wallet (24-word BIP-39 → quiz → password) | ✅ |
 | WalletCore WASM init + all-chain address derivation | ✅ |
 | **Home** multi-chain asset list renders | ✅ 12 rows, total `USD0.00` |
-| **Persistence** via `chrome.storage.local` → Preferences | ✅ (survived a `localStorage` wipe → re-hydrated from the Preferences backend) |
+| **Persistence** via `chrome.storage.local` → `SecureVault` (secret) / Preferences (UI state) | ✅ (vault absent from plain Preferences **and** the localStorage mirror; survived a `localStorage` wipe → re-hydrated from the Keystore-backed backend) |
+| **Upgrade migration** (legacy plaintext secret → SecureVault, plaintext purged) | ✅ |
 | **Lock/Unlock** (reload → password → Home) | ✅ |
 | **Import** existing mnemonic → Home | ✅ |
 | Console | 0 non-network errors (network errors are the deliberately-blocked RPC calls) |
 
+> The JS routing is covered by the harness; the **native Keystore path itself is
+> not** (no emulator on the build host). Manual on-device steps are in
+> [SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md#manual-on-device-test-steps).
+
 ## Documentation
 
 - **[ADAPTATIONS.md](./ADAPTATIONS.md)** — exactly what was shimmed/stubbed and why.
+- **[SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md)** — the Keystore/at-rest encryption layer, its exact scheme, and on-device verification steps.
 - **[FOLLOW-UPS.md](./FOLLOW-UPS.md)** — what's left before this is a real wallet.
