@@ -8,6 +8,7 @@
  * mobile bootstrap files.
  */
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 const here = import.meta.dirname;
@@ -63,10 +64,43 @@ html = html.replace(
   `${manifestScript}\n  <script src="starport-mobile-shim.js"></script>\n  <script src="starport-mobile-security.js"></script>\n  <script src="popup.js"></script>`,
 );
 
+// background.js is the wallet's REAL signer (the MV3 worker). On mobile it runs
+// inside the WebView against the chrome.* shim's message bus + window overlay.
+// Load it AFTER the popup so a failure there cannot break wallet startup.
+// walletconnect.js is the WalletConnect v2 wallet-side module (bundled below).
+html = html.replace(
+  '</body>',
+  `  <script src="background.js"></script>\n  <script src="starport-mobile-walletconnect.js"></script>\n</body>`,
+);
+
 writeFileSync(path.join(WWW, 'index.html'), html);
 
+// --- 3b. approval.html: inject the shim so approval.js can reach the bus ------
+let approvalHtml = readFileSync(path.join(WWW, 'approval.html'), 'utf8');
+if (!approvalHtml.includes('starport-mobile-shim.js')) {
+  approvalHtml = approvalHtml.replace(
+    '<script src="approval.js"></script>',
+    '<script src="starport-mobile-shim.js"></script>\n<script src="approval.js"></script>',
+  );
+  writeFileSync(path.join(WWW, 'approval.html'), approvalHtml);
+}
+
+// --- 3c. bundle the WalletConnect wallet module ------------------------------
+const ESBUILD = path.resolve(root, 'node_modules', '.bin', 'esbuild');
+if (!existsSync(ESBUILD)) {
+  console.error('prepare-www: esbuild missing. Run `npm install` first.');
+  process.exit(1);
+}
+execFileSync(ESBUILD, [
+  path.join(here, 'wc', 'walletconnect.js'),
+  '--bundle', '--format=iife', '--platform=browser', '--target=es2020',
+  '--define:global=globalThis',
+  '--outfile=' + path.join(WWW, 'starport-mobile-walletconnect.js'),
+  '--log-level=warning',
+], { stdio: 'inherit' });
+
 // --- 4. sanity: the pieces we depend on are present -------------------------
-const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
+const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'background.js', 'approval.html', 'approval.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'starport-mobile-walletconnect.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
 const missing = required.filter((f) => !existsSync(path.join(WWW, f)));
 if (missing.length) {
   console.error('prepare-www: missing required files:', missing.join(', '));

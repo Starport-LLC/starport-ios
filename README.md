@@ -3,9 +3,15 @@
 Capacitor shell that wraps the existing **Starport** Chrome MV3 self-custody
 wallet (`../starport-extension`) into a native Android app.
 
-**Milestone 3 (this build): + mobile security controls — biometric unlock,
-FLAG_SECURE, auto-lock, clipboard auto-clear, root warning — all verified on an
-Android 14 emulator.** (Milestone 2 added Android Keystore encryption-at-rest.)
+**Milestone 4 (this build): + WalletConnect v2 (wallet side) — paste a `wc:` URI,
+approve/reject sessions, and sign dApp requests through the wallet's real signer,
+verified on an Android 14 emulator.** (Milestone 3 added mobile security
+controls; Milestone 2 added Android Keystore encryption-at-rest.)
+
+> 📱 **WalletConnect**: see **[WALLETCONNECT.md](./WALLETCONNECT.md)** for the SDK,
+the exact namespaces/methods declared, the UI, security rules, and — importantly —
+what was verified on-device vs. what still needs a live relay. On-device evidence:
+**[emulator-evidence/wc/](./emulator-evidence/wc/)**.
 
 - Built APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **~98 MiB**
 - `sha256: b329a34b5f7acad453037b130285d087e64b2b50e501179336dcd8c03a5feffa`
@@ -62,9 +68,10 @@ The extension source is **never modified**; `www/` is assembled by copy.
 starport-mobile/
 ├── capacitor.config.json     # appId/appName/webDir + android config
 ├── scripts/
-│   ├── prepare-www.mjs        # dist/ -> www/ + inject shim + security + index.html
-│   ├── shim.js                # the chrome.* -> Capacitor compatibility layer
-│   └── security.js            # biometric / auto-lock / clipboard / root-warn layer
+│   ├── prepare-www.mjs        # dist/ -> www/ + inject shim + security + index.html + bundle the WC module
+│   ├── shim.js                # chrome.* -> Capacitor layer (+ runtime message bus, window overlay, provider bridge)
+│   ├── security.js            # biometric / auto-lock / clipboard / root-warn layer
+│   └── wc/walletconnect.js    # WalletConnect v2 wallet module (bundled to www/starport-mobile-walletconnect.js)
 ├── www/                       # assembled web layer (generated; = extension dist + shim)
 ├── android/                   # Capacitor Android project (gradle)
 │   └── app/src/main/java/io/starport/mobile/
@@ -75,8 +82,13 @@ starport-mobile/
 │   ├── shots.mjs              # screenshot evidence generator
 │   ├── cdp.mjs                # raw CDP client for the Android WebView
 │   ├── emulator-verify.mjs    # on-device verification of all 5 security controls
-│   └── biometric-invalidation.mjs  # biometric key-invalidation / key-loss safety
+│   ├── biometric-invalidation.mjs  # biometric key-invalidation / key-loss safety
+│   ├── wc-harness.mjs         # WalletConnect integration test (desktop Chromium, full pipeline)
+│   ├── wc-emulator-verify.mjs # WalletConnect on-device verification (CDP)
+│   └── wc-test-dapp.mjs       # minimal WalletConnect dApp (needs a Reown projectId)
+├── run-wc-verify.sh           # install APK on the emulator + run the WC verification
 ├── emulator-evidence/m3/      # on-device screenshots + VERIFICATION.md + RESULTS.json
+├── emulator-evidence/wc/      # WalletConnect on-device screenshots + RESULTS.json
 └── evidence-0*.png            # onboarding / mnemonic / verify / home screenshots
 ```
 
@@ -95,6 +107,7 @@ Node-backed mock of `@capacitor/preferences`, all network blocked):
 | **Upgrade migration** (legacy plaintext secret → SecureVault, plaintext purged) | ✅ |
 | **Lock/Unlock** (reload → password → Home) | ✅ |
 | **Import** existing mnemonic → Home | ✅ |
+| **WalletConnect**: proposal approve/reject, `personal_sign` sign/reject, locked-refusal, grant revoke on disconnect | ✅ desktop harness **and** Android 14 emulator (signatures recover to the wallet address) |
 | Console | 0 non-network errors (network errors are the deliberately-blocked RPC calls) |
 
 On-device (Android 14 emulator, via CDP — `node test/emulator-verify.mjs`): create/

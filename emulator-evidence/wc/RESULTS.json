@@ -1,0 +1,192 @@
+[
+  {
+    "name": "chrome.* shim installed",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "provider bridge present",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "background.js signer listening on the message bus",
+    "pass": true,
+    "extra": "listeners=1"
+  },
+  {
+    "name": "WalletConnect module loaded",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "“Connect dApp” button injected into the wallet UI",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mnemonic shown",
+    "pass": true,
+    "extra": "24 words"
+  },
+  {
+    "name": "wallet Home rendered",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "Connect dApp sheet opens",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "pair() rejects a non-wc URI",
+    "pass": true,
+    "extra": "Not a WalletConnect URI (must start with wc:)."
+  },
+  {
+    "name": "WalletConnect SignClient initialises",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "Connect dApp sheet shows the paste-URI pairing UI",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "Connect dApp sheet closes",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "approval overlay opened in the WebView",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "sheet shows the dApp origin",
+    "pass": true,
+    "extra": "STARPORT · WALLET APPROVAL https://dapp.example wants to connect to your wallet "
+  },
+  {
+    "name": "connect approved → EVM address returned",
+    "pass": true,
+    "extra": "0x21E62C421433cC1c519B707386247D7DcF00a1C5"
+  },
+  {
+    "name": "origin grant recorded by the signer",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "overlay removed after decision",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "sign sheet shows the payload",
+    "pass": true,
+    "extra": "STARPORT · WALLET APPROVAL https://dapp.example wants you to sign a me"
+  },
+  {
+    "name": "personal_sign returned a 65-byte signature",
+    "pass": true,
+    "extra": "0xf17aea7f7d5011d67596…"
+  },
+  {
+    "name": "signature recovers to the wallet address (real key, real sign)",
+    "pass": true,
+    "extra": "0x21e62c421433cc1c519b707386247d7dcf00a1c5"
+  },
+  {
+    "name": "reject → 4001, no signature",
+    "pass": true,
+    "extra": "{\"error\":{\"code\":4001,\"message\":\"User rejected the request.\"}}"
+  },
+  {
+    "name": "locked → 4001 (no signature)",
+    "pass": true,
+    "extra": "{\"error\":{\"code\":4001,\"message\":\"Starport is locked. Open the extension and unlock first.\""
+  },
+  {
+    "name": "locked → no approval sheet",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "approves required EVM chains/methods",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "declares the address on each chain",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "does NOT advertise eth_signTransaction (unimplemented)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "rejects unsupported required method",
+    "pass": true,
+    "extra": "The dApp requires unsupported eip155 methods [eth_signTransaction]"
+  },
+  {
+    "name": "rejects a namespace it does not advertise yet (solana)",
+    "pass": true,
+    "extra": "The dApp requires namespaces this wallet does not yet serve: solana."
+  },
+  {
+    "name": "connection-request sheet shown",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "proposal sheet names the dApp + shows chains/methods",
+    "pass": true,
+    "extra": "CONNECTION REQUEST Example Swap https://swap.example CHAINS eip155:1 M"
+  },
+  {
+    "name": "approve → session namespaces carry the wallet address",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "approved proposal keeps the origin grant",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "reject → rejectSession called, no approve",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "rejected proposal → grant revoked",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "WC request → signature delivered to the dApp",
+    "pass": true,
+    "extra": "{\"id\":42,\"jsonrpc\":\"2.0\",\"result\":\"0xf17aea7f7d5011d675962cf80b51cbc6292f9be6512de352c8868"
+  },
+  {
+    "name": "WC-delivered signature recovers to the wallet address",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "WC request → reject → error response, no signature",
+    "pass": true,
+    "extra": "{\"id\":43,\"jsonrpc\":\"2.0\",\"error\":{\"code\":4001,\"message\":\"User rejected the request.\"}}"
+  },
+  {
+    "name": "disconnect revokes the origin grant",
+    "pass": true,
+    "extra": ""
+  }
+]

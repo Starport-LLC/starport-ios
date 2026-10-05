@@ -27,14 +27,25 @@
  *   chrome.runtime.getURL(p)    -> absolute URL against the WebView origin
  *                                  (https://localhost/...) so fetch() finds the wasm.
  *   chrome.runtime.getManifest()-> the real manifest.json, injected by the build.
- *   chrome.runtime.sendMessage  -> honest {ok:false} (no background worker in this
- *                                  milestone; only used by the dApp custom-EVM UI).
+ *   chrome.runtime.sendMessage  -> dispatches on a shared in-WebView message bus
+ *                                  (window.__starportBus); background.js (the
+ *                                  wallet's real signer) registers its onMessage
+ *                                  listener there. A fabricated `sender` is derived
+ *                                  from the caller's own document.
+ *   chrome.windows.create/remove-> mounts the requested page (approval.html) in an
+ *                                  in-page iframe overlay and fires onRemoved; the
+ *                                  approval ids are passed to the iframe via query
+ *                                  params so its sender matches.
+ *   chrome.__starport.sendProviderRequest -> submit a dApp request with a
+ *                                  content-script-style sender (used by the
+ *                                  WalletConnect wallet module).
  *   chrome.alarms.*             -> setTimeout-based (best effort).
- *   chrome.tabs / windows / action / sidePanel / declarativeNetRequest /
- *   management / permissions    -> inert stubs (single-page app, no dApps yet).
+ *   chrome.tabs / action / sidePanel / declarativeNetRequest /
+ *   management / permissions    -> inert stubs.
  *
- * NOT provided: content-script / dApp injection (content.js, inpage.js) and
- * WalletConnect. Those are deliberately out of scope for this milestone.
+ * NOT provided: content-script / dApp injection into real web pages (content.js,
+ * inpage.js) — on mobile there is no page to inject into. dApp connectivity is
+ * provided instead via WalletConnect (see WALLETCONNECT.md).
  */
 (function () {
   'use strict';
@@ -340,19 +351,91 @@
   // chrome.storage.sync is not used by the wallet; alias to local to be safe.
   storage.sync = storage.local;
 
+  // ====================================================================== BUS
+  // A single in-WebView message bus standing in for the extension's runtime
+  // message port. background.js (loaded into the WebView as the wallet's real
+  // signer) registers its onMessage listener here; the popup page and the
+  // approval iframe send to it. The approval surface is an in-page iframe (a
+  // second document), so the bus lives on the TOP window so both documents
+  // reach the SAME listener set. It is NOT a chrome.* object — a dispatch table.
+  var RUNTIME_ID = 'starport-mobile';
+  var EXT_ORIGIN = 'chrome-extension://' + RUNTIME_ID;
+
+  function resolveUrl(p) {
+    // Resolve against the WebView ORIGIN ROOT (not the current document) so
+    // getURL('') is a clean prefix (https://localhost/) — background.js checks
+    // `sender.url.startsWith(getURL(''))` to recognise its own pages.
+    var base = (globalThis.location && globalThis.location.origin ? globalThis.location.origin + '/' : 'https://localhost/');
+    try { return new URL(String(p || ''), base).href; } catch (e) { return String(p || ''); }
+  }
+
+  function topWindow() { try { return globalThis.top || globalThis; } catch (e) { return globalThis; } }
+  function getBus() {
+    var t = topWindow();
+    if (!t.__starportBus) {
+      t.__starportBus = {
+        listeners: [],
+        send: function (msg, sender, cb) {
+          var bus = t.__starportBus;
+          var responded = false;
+          var handled = false;
+          var listeners = bus.listeners.slice();
+          function respond(resp) {
+            if (responded) return; responded = true;
+            if (cb) { try { cb(resp); } catch (e) { console.error('[shim] sendResponse callback error', e); } }
+          }
+          for (var i = 0; i < listeners.length; i++) {
+            try {
+              // A listener returning true means "I will answer asynchronously".
+              if (listeners[i](msg, sender, respond) === true) handled = true;
+            } catch (e) { console.error('[shim] onMessage listener error', e); }
+          }
+          if (!handled && !responded) setTimeout(function () { respond(undefined); }, 0);
+        },
+      };
+    }
+    return t.__starportBus;
+  }
+
+  // Who is sending? Determined from THIS document's own location (never from
+  // the message body), mirroring how a browser supplies `sender` to a real
+  // extension. background.js re-derives its authorisation context from these
+  // fields, so they must accurately describe the calling document.
+  function inIframe() { try { return !!(globalThis.top && globalThis.top !== globalThis); } catch (e) { return true; } }
+  function currentSender() {
+    var path = (globalThis.location && globalThis.location.pathname) || '';
+    if (/\/approval\.html$/.test(path)) {
+      var q = new URLSearchParams((globalThis.location && globalThis.location.search) || '');
+      return { id: RUNTIME_ID, url: globalThis.location.href, origin: EXT_ORIGIN,
+        tab: { id: Number(q.get('__tid')) || 1, windowId: Number(q.get('__wid')) || 1 }, frameId: 0,
+        documentId: 'starport-approval-' + (q.get('id') || '') };
+    }
+    if (inIframe()) {
+      return { id: RUNTIME_ID, url: globalThis.location.href, origin: EXT_ORIGIN,
+        tab: { id: 1, windowId: 1 }, frameId: 0, documentId: 'iframe:' + path };
+    }
+    return { id: RUNTIME_ID, url: resolveUrl('popup.html'), origin: EXT_ORIGIN,
+      tab: { id: 1, windowId: 1 }, frameId: 0, documentId: 'starport-popup' };
+  }
+
   // -------------------------------------------------------------------- runtime
   var runtime = {
-    id: 'starport-mobile',
+    id: RUNTIME_ID,
     lastError: undefined,
-    getURL: function (p) {
-      var base = (globalThis.location && globalThis.location.href) || 'https://localhost/';
-      try { return new URL(String(p || ''), base).href; } catch (e) { return String(p || ''); }
-    },
+    getURL: function (p) { return resolveUrl(p); },
     getManifest: function () { return Manifest; },
-    sendMessage: function () {
-      // No background service worker in the mobile milestone. Resolve with an
-      // honest failure so callers surface "unavailable" instead of hanging.
-      return Promise.resolve({ ok: false, error: 'Starport mobile milestone: background messaging is unavailable (no service worker).' });
+    sendMessage: function (msg, cb) {
+      var bus = getBus();
+      var sender = currentSender();
+      return new Promise(function (resolve) {
+        bus.send(msg, sender, function (resp) {
+          // Mirror Chrome: lastError is set only when nothing/undefined came back.
+          runtime.lastError = (resp === undefined)
+            ? { message: 'The message port closed before a response was received.' } : undefined;
+          if (typeof cb === 'function') { try { cb(resp); } catch (e) { console.error('[shim] sendMessage cb error', e); } }
+          resolve(resp);
+        });
+      });
     },
     connect: function () { throw new Error('chrome.runtime.connect is not available in the Starport mobile milestone.'); },
     requestUpdateCheck: function () { return Promise.resolve({ status: 'no_update', version: Manifest.version }); },
@@ -360,7 +443,35 @@
     reload: function () { if (globalThis.location) globalThis.location.reload(); },
     setUninstallURL: function () {},
     getContexts: function () { return Promise.resolve([]); },
-    onMessage: event(), onConnect: event(), onInstalled: event(), onStartup: event(), onUpdateAvailable: event(), onSuspend: event(),
+    onMessage: {
+      addListener: function (fn) { if (fn && getBus().listeners.indexOf(fn) < 0) getBus().listeners.push(fn); },
+      removeListener: function (fn) { var l = getBus().listeners; var i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); },
+      hasListener: function (fn) { return getBus().listeners.indexOf(fn) >= 0; },
+    },
+    onConnect: event(), onInstalled: event(), onStartup: event(), onUpdateAvailable: event(), onSuspend: event(),
+  };
+
+  // ------------------------------------------ provider bridge (WalletConnect)
+  // WalletConnect is not a real content script, so it cannot be "sent from" a
+  // page by the browser. The WC module (our own wallet code) calls this to
+  // submit a dApp request as if it came from the dApp's page — sender.tab set,
+  // sender.url the dApp URL, sender.origin the dApp origin. background.js then
+  // applies its normal signGate/permission/approval/signing pipeline. The
+  // origin here comes from the WalletConnect session metadata (a relay-verified
+  // peer), not from a webpage — this is the mobile analogue of content.ts.
+  runtime.__sendProviderRequest = function (p) {
+    var sender = { id: RUNTIME_ID, url: p.url || 'https://walletconnect.invalid/',
+      origin: p.origin || 'https://walletconnect.invalid/',
+      tab: { id: p.tabId || 999, windowId: 1 }, frameId: 0,
+      documentId: 'wc-dapp:' + (p.tabId || 999) };
+    var bus = getBus();
+    return new Promise(function (resolve) {
+      var done = false;
+      bus.send({ type: 'PROVIDER_REQUEST', origin: p.origin, chain: p.chain, method: p.method, params: p.params, compat: false }, sender, function (resp) {
+        if (done) return; done = true; resolve(resp);
+      });
+      setTimeout(function () { if (!done) { done = true; resolve({ error: { code: -32603, message: 'The wallet did not respond in time.' } }); } }, 180000);
+    });
   };
 
   // ----------------------------------------------------------------------- tabs
@@ -378,16 +489,86 @@
   };
 
   // -------------------------------------------------------------------- windows
+  // background.js opens approval.html in a real chrome.windows popup. On mobile
+  // there are no OS windows, so `create` mounts the requested page in an in-page
+  // iframe overlay (same origin, so its shim reaches the shared bus). The ids
+  // returned are handed to the iframe via query params so its fabricated sender
+  // (windowId/tabId) matches — background.js binds an approval to its window.
+  var windowsOnRemoved = event();
+  var winSeq = 500;
+  var windowsState = new Map();
+  function overlayHost() {
+    var r = document.getElementById('starport-window-host');
+    if (!r) {
+      r = document.createElement('div');
+      r.id = 'starport-window-host';
+      r.style.cssText = 'position:fixed;inset:0;z-index:2147483005;display:none;align-items:center;justify-content:center;background:rgba(3,6,18,.6)';
+      (document.body || document.documentElement).appendChild(r);
+    }
+    return r;
+  }
+  function hideHostIfEmpty() {
+    var h = document.getElementById('starport-window-host');
+    if (h && windowsState.size === 0) h.style.display = 'none';
+  }
+
   var windows = {
     getCurrent: function () { return Promise.resolve({ id: undefined }); },
     getLastFocused: function () { return Promise.resolve({ id: undefined }); },
-    get: function () { return Promise.resolve(null); },
-    getAll: function () { return Promise.resolve([]); },
-    create: function () { return Promise.resolve({ id: 1 }); },
+    get: function (id) {
+      if (!windowsState.has(id)) return Promise.resolve(null);
+      return Promise.resolve({ id: Number(id), type: 'popup', tabs: [{ id: windowsState.get(id).tabId }] });
+    },
+    getAll: function () { return Promise.resolve(Array.from(windowsState.keys()).map(function (id) { return { id: id, type: 'popup' }; })); },
+    create: function (opts) {
+      opts = opts || {};
+      var id = ++winSeq, tabId = ++winSeq;
+      var host = overlayHost();
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'width:min(430px,94vw);height:min(600px,88vh);background:#0b1420;border:1px solid #2A3160;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.65)';
+      var url = String(opts.url || '');
+      var iframe = document.createElement('iframe');
+      iframe.style.cssText = 'width:100%;height:100%;border:0;background:#0b1420';
+      iframe.setAttribute('src', url + (url.indexOf('?') >= 0 ? '&' : '?') + '__wid=' + id + '&__tid=' + tabId);
+      wrap.appendChild(iframe); host.appendChild(wrap); host.style.display = 'flex';
+      windowsState.set(id, { wrap: wrap, tabId: tabId });
+      return Promise.resolve({ id: id, tabs: [{ id: tabId }], type: opts.type || 'popup' });
+    },
     update: function () { return Promise.resolve({}); },
-    remove: function () { return Promise.resolve(); },
-    onRemoved: event(), onCreated: event(), onFocusChanged: event(),
+    remove: function (id) {
+      var st = windowsState.get(Number(id));
+      if (st) {
+        try { st.wrap.remove(); } catch (e) {}
+        windowsState.delete(Number(id));
+        hideHostIfEmpty();
+        windowsOnRemoved._fire(Number(id));
+      }
+      return Promise.resolve();
+    },
+    onRemoved: windowsOnRemoved, onCreated: event(), onFocusChanged: event(),
   };
+
+  // The approval iframe asks to be closed (approval.js calls window.close() after
+  // a decision). window.close() is a no-op for a script-inserted iframe, so the
+  // iframe shim posts to the parent, which removes the overlay (→ onRemoved →
+  // background rejects/closes consistently).
+  // The LISTENER lives on the TOP page (the overlay host). The approval iframe
+  // posts {__starportCloseWindow} to its parent after a decision.
+  if (!inIframe()) {
+    globalThis.addEventListener('message', function (ev) {
+      var d = ev && ev.data;
+      if (d && d.__starportCloseWindow != null) {
+        try { windows.remove(Number(d.__starportCloseWindow)); } catch (e) {}
+      }
+    });
+  }
+  if (/\/approval\.html$/.test((globalThis.location && globalThis.location.pathname) || '')) {
+    var __q = new URLSearchParams((globalThis.location && globalThis.location.search) || '');
+    var __wid = Number(__q.get('__wid')) || 1;
+    // window.close() is a no-op in a script-inserted iframe: ask the parent to
+    // drop the overlay (→ windows.onRemoved → background rejects/closes too).
+    globalThis.close = function () { try { topWindow().postMessage({ __starportCloseWindow: __wid }, '*'); } catch (e) {} };
+  }
 
   // --------------------------------------------------------------------- alarms
   var alarms = (function () {
@@ -469,7 +650,10 @@
     management: management,
     i18n: { getMessage: function () { return ''; }, getUILanguage: function () { return 'en'; } },
     __starportMobileShim: true,
+    // provider bridge used by the WalletConnect wallet module (see runtime.__sendProviderRequest)
+    __starport: { sendProviderRequest: function (p) { return runtime.__sendProviderRequest(p); } },
   };
 
   console.info('[starport-mobile] chrome.* shim installed (preferences backend:', prefs() ? 'capacitor' : 'localStorage-only (will upgrade if bridge appears)', ')');
+  console.info('[starport-mobile] runtime message bus ready (__starportBus); background.js signer will register on load.');
 })();

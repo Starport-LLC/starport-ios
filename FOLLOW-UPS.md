@@ -48,15 +48,22 @@ Ordered by what matters before this stops being a "milestone" and becomes a wall
 
 ## 🟠 Feature parity (later milestones)
 
-4. **WalletConnect v2** for dApp connections (replaces the removed `content.js`
-   injection path). Requires a native/JS SDK and an in-app approve/reject sheet.
+4. **WalletConnect v2** — **DONE (Milestone 4)** for EVM. The JS
+   `@walletconnect/sign-client` wallet stack + a wallet-owned "Connect dApp" sheet;
+   requests flow into the wallet's real signer with its decoded approval sheet.
+   Verified on an Android 14 emulator ([WALLETCONNECT.md](./WALLETCONNECT.md)).
+   *Remaining:* (a) **live relay not exercised** — needs a Reown projectId;
+   (b) **QR scanning** deferred (paste-URI only); (c) namespaces are **EVM-only**
+   (Solana/Cardano/XRP dApp support is a follow-up).
 5. **Background work** — the MV3 service worker is gone. Cross-chain journey
    automation, price/route polling on a timer, and the approval flow (approval.html)
    need a replacement: a foreground task manager and/or `@capacitor/background-runner`
    + WorkManager. Today route/pending-job state that the worker used to advance
    will not progress on its own.
-6. **Approvals UI** (`approval.html`) — the extension's dApp approval surface is
-   not wired. Not needed until WalletConnect/dApp support lands.
+6. **Approvals UI** (`approval.html`) — **DONE (Milestone 4).** The extension's
+   approval surface now renders on mobile as an in-page iframe overlay driven by
+   `background.js` (see [ADAPTATIONS.md](./ADAPTATIONS.md) §4); WalletConnect
+   signing requests open it with the decoded payload.
 7. **Private Zcash** — `zcash.html` + `zcash-engine/` are bundled but unreachable
    (`chrome.tabs.create` is a no-op). Wire it as an in-app route if the shielded
    feature is wanted; otherwise prune the 58 MB engine from `www/`.

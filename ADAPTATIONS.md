@@ -64,17 +64,33 @@ creating a wallet (address derivation across chains requires WalletCore).
 | `chrome.declarativeNetRequest.*` | No-op stubs. | Used by the extension to relax CSP for RPC calls; the WebView has no such restriction. |
 | `chrome.management.getSelf` | Stub. | — |
 
-## 4. Disabled by design (later milestones)
+## 4. dApp connectivity (Milestone 4)
 
-- **dApp injection** — `content.js` + `inpage.js` (the `window.starport`/EIP-1193
-  provider injected into web pages) are **not loaded**. On mobile there is no
-  web-page context to inject into. Their absence does not crash the app because
-  nothing in `popup.js` depends on them.
-- **`background.js`** (the MV3 service worker — dApp RPC, approvals, alarms,
-  cross-chain journey automation) is **not loaded**. The popup does its own
-  signing/derivation/portfolio directly (it reads `chrome.storage` directly, by
-  design — see `src/session.ts`), so the wallet is fully usable without it.
-- **WalletConnect** — not attempted (per milestone scope).
+- **Page injection** — `content.js` + `inpage.js` (the `window.starport`/EIP-1193
+  provider injected into web pages) are still **not loaded** — on mobile there is
+  no web-page context to inject into. Nothing in `popup.js` depends on them.
+- **`background.js` is now loaded** (Milestone 4). It is the wallet's REAL signer
+  (the MV3 service worker: dApp RPC, approvals, permission grants, signing) and
+  runs inside the WebView against three additions to the shim:
+  - **`window.__starportBus`** — a runtime message bus so `chrome.runtime.onMessage`
+    (registered by `background.js`) receives `chrome.runtime.sendMessage` from the
+    wallet page and the approval iframe, with an accurate fabricated `sender`
+    (the shim derives it from each document's own location — never the message body).
+  - **`chrome.windows` overlay** — `background.js` shows approval UI by opening
+    `approval.html` in a `chrome.windows` popup; on mobile `create` mounts it in an
+    in-page **iframe overlay** (same origin → reaches the shared bus), returns the
+    window/tab ids the iframe needs to identify itself, and `remove`/`onRemoved`
+    work as the extension expects.
+  - **provider bridge** `chrome.__starport.sendProviderRequest` — lets the
+    WalletConnect module submit a dApp request with a content-script-style sender
+    (`tab` + the dApp `origin`/`url`).
+  Nothing in `popup.js` was changed; the wallet page still does its own
+  `chrome.storage` reads.
+- **WalletConnect v2** — **implemented** (Milestone 4): the JS `@walletconnect/sign-client`
+  wallet stack, bundled to `www/starport-mobile-walletconnect.js`. It maps CAIP-27
+  requests onto the `PROVIDER_REQUEST` pipeline above, so all signing goes through
+  the wallet's existing signGate → approval sheet → signer. Full detail:
+  **[WALLETCONNECT.md](./WALLETCONNECT.md)**.
 
 ## 4b. Mobile security layer (Milestone 3)
 
