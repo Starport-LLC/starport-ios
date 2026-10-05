@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no" /><title>Starport Wallet</title>
+  <style>
+    body { width: 360px; font-family: system-ui, sans-serif;
+           background: #0B1026; color: #E8EAF6; margin: 0; padding: 16px; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    input, button, textarea { width: 100%; box-sizing: border-box; margin: 6px 0;
+           padding: 10px; border-radius: 8px; border: 1px solid #2A3160;
+           background: #141B3C; color: inherit; font-size: 13px; }
+    button { background: #3D5AFE; border: none; font-weight: 600; cursor: pointer; }
+    .addr { font-family: ui-monospace, monospace; font-size: 11px;
+            word-break: break-all; background: #141B3C; border-radius: 8px;
+            padding: 8px; margin: 4px 0; cursor: pointer; }
+    .chain { font-size: 11px; color: #8C9EFF; margin-top: 8px; }
+    .warn { font-size: 11px; color: #FFAB91; }
+    .total { font-size: 26px; font-weight: 700; margin: 4px 0 12px; }
+    .brow { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            background: #141B3C; border-radius: 10px; padding: 10px 12px; margin: 6px 0; }
+    .brow.dead { opacity: 0.45; }
+    .bmain { flex: 1; min-width: 0; }
+    .bsym { font-weight: 600; font-size: 14px; }
+    .bchain { font-size: 11px; color: #8C9EFF; }
+    .bright { text-align: right; flex: none; }
+    .bamt { font-size: 13px; font-family: ui-monospace, monospace; }
+    .busd { font-size: 11px; color: #8C9EFF; }
+    .row2 { display: flex; gap: 6px; }
+    .mtitle { font-size: 11px; font-weight: 700; color: #8C9EFF; text-transform: uppercase;
+              letter-spacing: 0.06em; margin: 10px 0 4px; }
+    .motionsect { margin: 4px 0 8px; }
+    .motionrow { display: flex; align-items: center; gap: 8px;
+                 background: #141B3C; border-radius: 8px; padding: 8px 10px; margin: 4px 0;
+                 font-size: 12px; }
+    .mdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .mlabel { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mmeta { font-size: 10px; color: #8C9EFF; flex: none; }
+    .mact { font-size: 10px; color: #3D5AFE; cursor: pointer; flex: none; }
+    /* searchable token picker */
+    .picker { position: relative; flex: 1; }
+    .pickerBtn { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px;
+                 background: #141B3C; border: 1px solid #2A3160; border-radius: 8px;
+                 padding: 10px; font-size: 13px; color: inherit; cursor: pointer; text-align: left; }
+    .pickerBtn .picon { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+    .pickerBtn .psym { font-weight: 600; flex: 1; }
+    .pickerBtn .pcaret { color: #8C9EFF; font-size: 10px; }
+    .pickerDrop { position: absolute; top: 110%; left: 0; right: 0; z-index: 50;
+                  background: #0B1026; border: 1px solid #2A3160; border-radius: 10px;
+                  max-height: 260px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+    .pickerSearch { width: 100%; box-sizing: border-box; background: #141B3C;
+                    border: none; border-bottom: 1px solid #2A3160; padding: 10px;
+                    font-size: 13px; color: inherit; outline: none; }
+    .pickerCustom { border-top: 1px solid #2A3160; font-size: 12px; }
+    .phead { padding: 6px 10px 2px; font-size: 10px; letter-spacing: .04em;
+             text-transform: uppercase; color: #8C9EFF; opacity: .8; }
+    .pickwarn { margin-top: 4px; font-size: 11px; line-height: 1.35; color: #FFB74D; }
+    .prow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; }
+    .prow:hover { background: #1A2350; }
+    .prow .picon { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+    .prow .pname { flex: 1; min-width: 0; }
+    .prow .psym { font-weight: 600; font-size: 13px; }
+    .prow .pchain { font-size: 10px; color: #8C9EFF; }
+    .prow .pbal { font-size: 11px; color: #8C9EFF; flex: none; }
+    .h2 { font-size: 15px; margin: 4px 0 8px; }
+    select { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 10px; border-radius: 8px; border: 1px solid #2A3160; background: #141B3C; color: inherit; font-size: 13px; }
+    .ghost { background: #141B3C; border: 1px solid #2A3160; }
+    .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 10px 0; }
+    .word { background: #141B3C; border-radius: 8px; padding: 7px 9px; font-size: 12px;
+            font-family: ui-monospace, monospace; white-space: nowrap; }
+    .word span { color: #8C9EFF; margin-right: 6px; font-size: 10px; }
+    .pwwrap { position: relative; }
+    .pwwrap input { padding-right: 40px; }
+    .eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+           width: 32px; padding: 4px; background: transparent; border: none;
+           cursor: pointer; font-size: 14px; }
+    .pwmeter { font-size: 11px; color: #8C9EFF; margin: 4px 0 8px; }
+    .pwbar { height: 4px; background: #141B3C; border-radius: 2px; margin-bottom: 4px; }
+    .pwfill { height: 100%; border-radius: 2px; transition: width .2s; }
+    .pwfill.s0 { width: 5%; background: #EF5350; }
+    .pwfill.s1 { width: 25%; background: #EF5350; }
+    .pwfill.s2 { width: 45%; background: #FFB300; }
+    .pwfill.s3 { width: 65%; background: #FFB300; }
+    .pwfill.s4 { width: 85%; background: #66BB6A; }
+    .pwfill.s5 { width: 100%; background: #66BB6A; }
+    .quiz.bad { border-color: #EF5350; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0 10px; }
+    .chip { flex: 0 0 auto; display: flex; align-items: center; gap: 5px;
+            background: #141B3C; border: 1px solid #2A3160; border-radius: 8px;
+            padding: 4px 7px; cursor: pointer; }
+    .chip.active { border-color: #3D5AFE; background: #1A2350; }
+    .chip.dim { opacity: 0.42; }
+    .cicon { width: 15px; height: 15px; display: flex; align-items: center;
+             justify-content: center; flex: 0 0 15px; }
+    .cicon svg, .cicon img { border-radius: 50%; width: 15px; height: 15px; }
+    .cval { font-size: 10px; font-weight: 600; }
+    .cpct { font-size: 9px; color: #8C9EFF; }
+    .emptywrap { display: contents; }
+    .filterbar { font-size: 11px; color: #8C9EFF; margin: 2px 0 8px; }
+    .filterbar a { color: #3D5AFE; cursor: pointer; }
+    .ntag { font-size: 9px; color: #8C9EFF; font-weight: 400; }
+    .unit { color: #E8EAF6; opacity: 0.75; }
+    .txcard { background: #141B3C; border: 1px solid #2A3160; border-radius: 10px;
+              padding: 10px 12px; margin-bottom: 8px; }
+    .txhead { display: flex; justify-content: space-between; font-size: 10px;
+              color: #8C9EFF; margin-bottom: 6px; }
+    .txhash { color: #3D5AFE; cursor: pointer; text-decoration: underline; }
+    .copysig { cursor: pointer; margin-left: 4px; }
+    .txbody { display: flex; justify-content: space-between; align-items: flex-start; }
+    .txdeltas { text-align: right; }
+    .delta { font-size: 12px; font-family: ui-monospace, monospace; }
+    .delta.pos { color: #14F195; }
+    .delta.neg { color: #FF8A80; }
+    .txfee { font-size: 10px; color: #8C9EFF; margin-top: 6px;
+             border-top: 1px solid #2A3160; padding-top: 5px; }
+    .bchain.ok { color: #14F195; }
+    .bchain.failed { color: #EF5350; }
+    .bchain.pending { color: #FFB300; }
+    .bamt.ok { color: #14F195; }
+    .bamt.failed { color: #EF5350; }
+    .bamt.pending { color: #FFB300; }
+    .evmlink { color: #3D5AFE; cursor: pointer; font-size: 11px; }
+    .tiers { display: flex; gap: 4px; margin: 4px 0 8px; }
+    .tier { flex: 1; background: #141B3C; border: 1px solid #2A3160; border-radius: 8px;
+            padding: 6px 4px; cursor: pointer; text-align: center; }
+    .tier.on { border-color: #3D5AFE; background: #1A2350; }
+    .tname { font-size: 10px; text-transform: capitalize; }
+    .tfee { font-size: 9px; color: #E8EAF6; }
+    .teta { font-size: 8px; color: #8C9EFF; }
+    .riskbox { font-size: 11px; margin: 2px 0 8px; }
+    .cbox { display: none; gap: 4px; margin: 4px 0 8px; }
+    .cbox input { flex: 1; min-width: 0; background: #141B3C; border: 1px solid #2A3160;
+                  border-radius: 6px; color: #E8EAF6; font-size: 10px; padding: 5px 6px; }
+    .cbox .mini { flex: 0 0 auto; }
+    .bump { cursor: pointer; }
+    .bump:hover { border: 1px solid #3D5AFE; }
+    .feerows { font-size: 11px; color: #8C9EFF; margin: 4px 2px 8px; }
+    .feerows div { display: flex; justify-content: space-between; padding: 2px 0; }
+    .feerows .feetotal { margin-top: 4px; padding-top: 5px; border-top: 1px solid #2A3160;
+                         font-weight: 600; color: #E8EAF6; }
+    .route { background: #141B3C; border: 1px solid #2A3160; border-radius: 12px;
+             padding: 10px 12px; margin-bottom: 10px; }
+    .rtitle { display: flex; justify-content: space-between; font-size: 13px;
+              font-weight: 600; margin-bottom: 8px; }
+    .rdismiss { cursor: pointer; color: #8C9EFF; }
+    .rbar { position: relative; display: flex; gap: 3px; height: 8px; margin: 6px 0 8px; }
+    .rseg { flex: 1; border-radius: 4px; background: #0B1026; overflow: hidden;
+            position: relative; }
+    .rseg.done { background: var(--c); }
+    .rseg.active { background: linear-gradient(90deg, var(--c), #14F195, var(--c));
+                   background-size: 200% 100%; animation: flow 1.6s linear infinite; }
+    .rseg.failed { background: #EF5350; }
+    @keyframes flow { from { background-position: 200% 0; } to { background-position: 0 0; } }
+    .rocket { position: absolute; top: -9px; font-size: 12px;
+              transform: translateX(-50%); transition: left 1s ease;
+              filter: drop-shadow(0 0 4px #14F195); }
+    .rlegs { display: flex; flex-direction: column; gap: 2px; font-size: 10px; }
+    .rleg { color: #8C9EFF; }
+    .rleg.done { color: #14F195; }
+    .rleg.active { color: #E8EAF6; }
+    /* live journey tracker (Part 2) */
+    .jtcard { background: #141B3C; border: 1px solid #2A3160; border-radius: 12px;
+              padding: 10px 12px; margin-bottom: 10px; }
+    .jttitle { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .jtstep { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #1C2450; }
+    .jtstep:first-of-type { border-top: none; }
+    .jtmark { flex: none; width: 16px; text-align: center; font-size: 12px; }
+    .jtmark.done { color: #14F195; }
+    .jtmark.active { color: #FFB300; }
+    .jtmark.pending { color: #556086; }
+    .jtmark.failed { color: #EF5350; }
+    .jtbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .jtlabel { font-size: 12px; font-weight: 600; color: #E8EAF6; }
+    .jtstep.pending .jtlabel { color: #8C9EFF; font-weight: 500; }
+    .jtstep.done .jtlabel { color: #14F195; }
+    .jtstep.failed .jtlabel { color: #EF5350; }
+    .jthap { font-size: 10px; color: #8C9EFF; }
+    .jtmetarow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .jtmeta { font-size: 9px; color: #556086; }
+    .jtlink { font-size: 9px; color: #3D5AFE; cursor: pointer; text-decoration: underline; }
+    .jtest { font-size: 9px; color: #FFB300; }
+    .jtact { font-size: 10px; color: #FFAB91; margin-top: 2px; }
+    .jtmini { background: #141B3C; border: 1px solid #2A3160; border-radius: 10px;
+              padding: 8px 10px; margin: 4px 0 8px; cursor: pointer; }
+    .jtmhead { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+    .jtmfrac { font-size: 10px; color: #8C9EFF; font-weight: 400; }
+    .jtmline { font-size: 11px; color: #E8EAF6; margin-top: 3px; }
+    .jtmhap { font-size: 10px; color: #8C9EFF; }
+  </style>
+<link rel="stylesheet" href="orbital.css" /><link rel="stylesheet" href="mobile.css" /></head>
+<body>
+  <header class="brandbar"><h1><a href="popup.html" aria-label="Starport home"><img class="brand-mark" src="assets/starport-mark.svg" alt="" />STARPORT</a></h1><button id="motion-toggle" class="motion-toggle" aria-pressed="false">Motion on</button></header>
+  <div id="update-notice" role="status" hidden></div><div id="root">Loading…</div>
+  <footer class="legal-footer"><a href="mailto:starportwallet@gmail.com">Contact Starport LLC</a><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></footer><script>window.__STARPORT_MANIFEST__ = {"manifest_version":3,"name":"Starport","version":"0.1.0.26","description":"Self-custody wallet for X1, Solana, EVM, Sui, Tron and Bitcoin — with cross-chain Teleporter routing.","action":{"default_popup":"popup.html","default_title":"Starport","default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"}},"background":{"service_worker":"background.js"},"permissions":["storage","alarms","tabs","declarativeNetRequestWithHostAccess","sidePanel"],"host_permissions":["https://api.avax.network/*","https://api.blockchair.com/*","https://api.blockcypher.com/*","https://api.bridge.mainnet.x1.xyz/*","https://api.changenow.io/*","https://api.coingecko.com/*","https://api.koios.rest/*","https://api.mainnet.abs.xyz/*","https://api.mainnet-beta.solana.com/*","https://api.mainnet.solana.com/*","https://api.mycryptoapi.com/*","https://api.trongrid.io/*","https://api.xdex.xyz/*","https://app.hyperliquid.xyz/*","https://app.xdex.xyz/*","https://arb1.arbitrum.io/*","https://arbiscan.io/*","https://arbitrum.blockscout.com/*","https://arbitrum.drpc.org/*","https://arbitrum-one-rpc.publicnode.com/*","https://arweave.net/*","https://avalanche-c-chain-rpc.publicnode.com/*","https://avalanche.drpc.org/*","https://base.blockscout.com/*","https://base.gateway.tenderly.co/*","https://base-rpc.publicnode.com/*","https://basescan.org/*","https://bsc-dataseed1.bnbchain.org/*","https://bsc-dataseed1.defibit.io/*","https://bsc-dataseed2.bnbchain.org/*","https://bsc-dataseed3.bnbchain.org/*","https://bsc-rpc.publicnode.com/*","https://bscscan.com/*","https://cdn.unisat.io/*","https://cloudflare-eth.com/*","https://developer-access-mainnet.base.org/*","https://eth.blockscout.com/*","https://eth.drpc.org/*","https://ethereum-rpc.publicnode.com/*","https://etherscan.io/*","https://evm-rpc.sei-apis.com/*","https://explorer.chain.robinhood.com/*","https://explorer.rhody.io/*","https://explorer.x1.xyz/*","https://faucet.testnet.sui.io/*","https://gateway.liquify.com/*","https://hyperevmscan.io/*","https://ipfs.io/*","https://li.quest/*","https://litecoinspace.org/*","https://mainnet.base.org/*","https://mainnet.era.zksync.io/*","https://mainnet.gateway.tenderly.co/*","https://mainnet.optimism.io/*","https://mainnet.unichain.org/*","https://mempool.space/*","https://open-api.unisat.io/*","https://optimism.blockscout.com/*","https://optimism.drpc.org/*","https://optimism.gateway.tenderly.co/*","https://optimism-rpc.publicnode.com/*","https://optimistic.etherscan.io/*","https://ordinalswallet.com/*","https://polygon.blockscout.com/*","https://polygon-bor-rpc.publicnode.com/*","https://polygon.drpc.org/*","https://polygon.gateway.tenderly.co/*","https://polygonscan.com/*","https://preprod.koios.rest/*","https://pulsechain-rpc.publicnode.com/*","https://rpc.berachain.com/*","https://rpc.blast.io/*","https://rpc.hyperliquid.xyz/*","https://rpc.linea.build/*","https://rpc.mainnet.arc.io/*","https://rpc.mainnet.chain.robinhood.com/*","https://rpc-mainnet.matic.quiknode.pro/*","https://rpc.mainnet.x1.xyz/*","https://rpc.mantle.xyz/*","https://rpc.monad.xyz/*","https://rpc.pulsechain.com/*","https://rpc.scroll.io/*","https://rpc.soniclabs.com/*","https://s1.ripple.com/*","https://scan.pulsechain.com/*","https://solana.drpc.org/*","https://solana-mainnet.rpc.extrnode.com/*","https://solscan.io/*","https://sui-rpc.publicnode.com/*","https://suiscan.xyz/*","https://sui-testnet-rpc.publicnode.com/*","https://token.jup.ag/*","https://tronscan.org/*","https://unisat.io/*","https://worldchain-mainnet.g.alchemy.com/*","https://x1.ninja/*","https://x1teleporter.vercel.app/*","https://xrplcluster.com/*"],"optional_host_permissions":["https://*/*","http://*/*"],"content_security_policy":{"extension_pages":"script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"},"cross_origin_embedder_policy":{"value":"require-corp"},"cross_origin_opener_policy":{"value":"same-origin"},"content_scripts":[{"matches":["http://*/*","https://*/*"],"js":["content.js"],"run_at":"document_start","all_frames":false}],"web_accessible_resources":[{"resources":["inpage.js"],"matches":["http://*/*","https://*/*"]}],"icons":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},"version_name":"0.1.0.26-rc","minimum_chrome_version":"116","side_panel":{"default_path":"popup.html?view=sidepanel"}};</script>
+  <script src="starport-mobile-shim.js"></script>
+  <script src="popup.js"></script><script src="brandMotion.js"></script><script src="walletCinema.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+/* Starport mobile overrides (added by prepare-www.mjs) */
+html, body { width: 100% !important; max-width: 100% !important; }
+body {
+  padding-top: calc(16px + env(safe-area-inset-top)) !important;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important;
+  padding-left: calc(16px + env(safe-area-inset-left)) !important;
+  padding-right: calc(16px + env(safe-area-inset-right)) !important;
+  box-sizing: border-box;
+  -webkit-text-size-adjust: 100%;
+}
+/* the popup was a 360px-wide panel; on a phone we own the full viewport */
+img, video, canvas { max-width: 100%; }

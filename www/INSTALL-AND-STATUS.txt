@@ -1,0 +1,13 @@
+Starport 0.1.0.2 — repaired release candidate
+
+Extract into a new folder. In a disposable Chrome profile, open chrome://extensions,
+enable Developer mode, select Load unpacked, and choose the folder containing
+manifest.json. Minimum Chrome version: 114.
+
+Keep your existing wallet installation and recovery backup intact during testing.
+This candidate is not an independently audited production release. See the
+accompanying repair report for tests, restrictions, and remaining release gates.
+Never use the public test phrases in the test suite for funds.
+
+BUILD_INFO.txt records source/configuration fingerprints. SHA256SUMS.txt covers
+all package files except itself.

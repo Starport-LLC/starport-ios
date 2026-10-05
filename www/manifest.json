@@ -1,0 +1,170 @@
+{
+  "manifest_version": 3,
+  "name": "Starport",
+  "version": "0.1.0.26",
+  "description": "Self-custody wallet for X1, Solana, EVM, Sui, Tron and Bitcoin — with cross-chain Teleporter routing.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Starport",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "declarativeNetRequestWithHostAccess",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://api.avax.network/*",
+    "https://api.blockchair.com/*",
+    "https://api.blockcypher.com/*",
+    "https://api.bridge.mainnet.x1.xyz/*",
+    "https://api.changenow.io/*",
+    "https://api.coingecko.com/*",
+    "https://api.koios.rest/*",
+    "https://api.mainnet.abs.xyz/*",
+    "https://api.mainnet-beta.solana.com/*",
+    "https://api.mainnet.solana.com/*",
+    "https://api.mycryptoapi.com/*",
+    "https://api.trongrid.io/*",
+    "https://api.xdex.xyz/*",
+    "https://app.hyperliquid.xyz/*",
+    "https://app.xdex.xyz/*",
+    "https://arb1.arbitrum.io/*",
+    "https://arbiscan.io/*",
+    "https://arbitrum.blockscout.com/*",
+    "https://arbitrum.drpc.org/*",
+    "https://arbitrum-one-rpc.publicnode.com/*",
+    "https://arweave.net/*",
+    "https://avalanche-c-chain-rpc.publicnode.com/*",
+    "https://avalanche.drpc.org/*",
+    "https://base.blockscout.com/*",
+    "https://base.gateway.tenderly.co/*",
+    "https://base-rpc.publicnode.com/*",
+    "https://basescan.org/*",
+    "https://bsc-dataseed1.bnbchain.org/*",
+    "https://bsc-dataseed1.defibit.io/*",
+    "https://bsc-dataseed2.bnbchain.org/*",
+    "https://bsc-dataseed3.bnbchain.org/*",
+    "https://bsc-rpc.publicnode.com/*",
+    "https://bscscan.com/*",
+    "https://cdn.unisat.io/*",
+    "https://cloudflare-eth.com/*",
+    "https://developer-access-mainnet.base.org/*",
+    "https://eth.blockscout.com/*",
+    "https://eth.drpc.org/*",
+    "https://ethereum-rpc.publicnode.com/*",
+    "https://etherscan.io/*",
+    "https://evm-rpc.sei-apis.com/*",
+    "https://explorer.chain.robinhood.com/*",
+    "https://explorer.rhody.io/*",
+    "https://explorer.x1.xyz/*",
+    "https://faucet.testnet.sui.io/*",
+    "https://gateway.liquify.com/*",
+    "https://hyperevmscan.io/*",
+    "https://ipfs.io/*",
+    "https://li.quest/*",
+    "https://litecoinspace.org/*",
+    "https://mainnet.base.org/*",
+    "https://mainnet.era.zksync.io/*",
+    "https://mainnet.gateway.tenderly.co/*",
+    "https://mainnet.optimism.io/*",
+    "https://mainnet.unichain.org/*",
+    "https://mempool.space/*",
+    "https://open-api.unisat.io/*",
+    "https://optimism.blockscout.com/*",
+    "https://optimism.drpc.org/*",
+    "https://optimism.gateway.tenderly.co/*",
+    "https://optimism-rpc.publicnode.com/*",
+    "https://optimistic.etherscan.io/*",
+    "https://ordinalswallet.com/*",
+    "https://polygon.blockscout.com/*",
+    "https://polygon-bor-rpc.publicnode.com/*",
+    "https://polygon.drpc.org/*",
+    "https://polygon.gateway.tenderly.co/*",
+    "https://polygonscan.com/*",
+    "https://preprod.koios.rest/*",
+    "https://pulsechain-rpc.publicnode.com/*",
+    "https://rpc.berachain.com/*",
+    "https://rpc.blast.io/*",
+    "https://rpc.hyperliquid.xyz/*",
+    "https://rpc.linea.build/*",
+    "https://rpc.mainnet.arc.io/*",
+    "https://rpc.mainnet.chain.robinhood.com/*",
+    "https://rpc-mainnet.matic.quiknode.pro/*",
+    "https://rpc.mainnet.x1.xyz/*",
+    "https://rpc.mantle.xyz/*",
+    "https://rpc.monad.xyz/*",
+    "https://rpc.pulsechain.com/*",
+    "https://rpc.scroll.io/*",
+    "https://rpc.soniclabs.com/*",
+    "https://s1.ripple.com/*",
+    "https://scan.pulsechain.com/*",
+    "https://solana.drpc.org/*",
+    "https://solana-mainnet.rpc.extrnode.com/*",
+    "https://solscan.io/*",
+    "https://sui-rpc.publicnode.com/*",
+    "https://suiscan.xyz/*",
+    "https://sui-testnet-rpc.publicnode.com/*",
+    "https://token.jup.ag/*",
+    "https://tronscan.org/*",
+    "https://unisat.io/*",
+    "https://worldchain-mainnet.g.alchemy.com/*",
+    "https://x1.ninja/*",
+    "https://x1teleporter.vercel.app/*",
+    "https://xrplcluster.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "cross_origin_opener_policy": { "value": "same-origin" },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "inpage.js"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "version_name": "0.1.0.26-rc",
+  "minimum_chrome_version": "116",
+  "side_panel": {
+    "default_path": "popup.html?view=sidepanel"
+  }
+}

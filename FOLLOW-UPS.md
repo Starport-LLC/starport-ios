@@ -1,0 +1,59 @@
+# FOLLOW-UPS
+
+Ordered by what matters before this stops being a "milestone" and becomes a wallet.
+
+## 🔴 Before real funds
+
+1. **Native secure key storage (Android Keystore).** Today the encrypted vault
+   (`vault.ts` blob) sits in `@capacitor/preferences` = plain `SharedPreferences`.
+   The password is the only wall, and offline brute-force of the ciphertext is
+   possible. Replace with an EncryptedSharedPreferences / Keystore-wrapped key
+   (or StrongBox-backed) so the key material is hardware-bound. This is the single
+   most important gap vs. the honest threat model already documented in `vault.ts`.
+
+2. **Biometric unlock.** Wire `androidx.biometric` to gate unlock (and optionally
+   wrap the vault key in the Keystore user-auth requirement).
+
+3. **Cleartext / backup hygiene.** Set `android:allowBackup="false"` (or exclude
+   the Preferences file from Auto Backup) so the vault isn't swept into Google
+   cloud backups unencrypted. Add a `network_security_config` if any RPC is http.
+
+## 🟠 Feature parity (later milestones)
+
+4. **WalletConnect v2** for dApp connections (replaces the removed `content.js`
+   injection path). Requires a native/JS SDK and an in-app approve/reject sheet.
+5. **Background work** — the MV3 service worker is gone. Cross-chain journey
+   automation, price/route polling on a timer, and the approval flow (approval.html)
+   need a replacement: a foreground task manager and/or `@capacitor/background-runner`
+   + WorkManager. Today route/pending-job state that the worker used to advance
+   will not progress on its own.
+6. **Approvals UI** (`approval.html`) — the extension's dApp approval surface is
+   not wired. Not needed until WalletConnect/dApp support lands.
+7. **Private Zcash** — `zcash.html` + `zcash-engine/` are bundled but unreachable
+   (`chrome.tabs.create` is a no-op). Wire it as an in-app route if the shielded
+   feature is wanted; otherwise prune the 58 MB engine from `www/`.
+8. **Prune unused bundles** (`background.js`, `content.js`, `inpage.js`,
+   `approval.js`, `zcash-page.js`, `zcash-engine/`, the two `.mp4` hero videos) to
+   cut the APK from ~95 MB down to ~20 MB.
+
+## 🟡 Platform / release
+
+9. **iOS** — same Capacitor project, `npx cap add ios`; the shim is platform-neutral.
+10. **Release build** — keystore, `minifyEnabled`, ProGuard/R8 for the thin Java
+    shell, `cap build android`. (Debug APK only today; no store submission.)
+11. **Split APKs / ABI targeting** — the current universal debug APK is fine for
+    sideloading; ship per-ABI bundles for the Play Store.
+12. **DPR/safe-area polish** — `mobile.css` handles safe-area insets and full
+    width; give the bottom nav a real height and verify on notched devices.
+
+## 🟢 Verification gaps in this milestone
+
+13. **On-device run** — the flow was verified in desktop Chromium with a
+    Node-backed mock of `@capacitor/preferences` (see `test/smoke.mjs`), because
+    this build host has no Android emulator/device. The native Preferences bridge
+    itself was **not** exercised on a real device. Install the APK on a physical
+    Android phone (or an emulator) and re-run the create/import/unlock flow.
+14. **WASM under the Android WebView** — Chrome desktop instantiated both WASMs;
+    confirm the same under the system WebView (`application/wasm` MIME is served
+    by Capacitor's asset loader; the Emscripten loader falls back to ArrayBuffer
+    instantiation if streaming fails).

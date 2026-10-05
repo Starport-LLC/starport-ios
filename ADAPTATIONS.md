@@ -1,0 +1,81 @@
+# ADAPTATIONS — chrome.* → Capacitor
+
+The Starport wallet was written as a Chrome MV3 extension. The popup UI
+(`popup.js`) talks to `chrome.*` directly: it reads/writes `chrome.storage`,
+loads WASM via `chrome.runtime.getURL`, and uses `chrome.windows/tabs/alarms`.
+Android has none of that. `scripts/shim.js` defines a compatible `window.chrome`
+so **the same unmodified `popup.js` runs inside the Capacitor WebView.**
+
+The shim is loaded as a classic `<script>` **before** `popup.js` in the generated
+`index.html` (see `scripts/prepare-www.mjs`), so all `chrome.*` references —
+including the module-top-level `chrome.storage.onChanged.addListener(...)` in
+`popup.js` — resolve.
+
+## 1. Storage shim (the important one)
+
+Every `chrome.storage.*` call in the popup bundle is intercepted. There is no
+code change in `popup.js`; the shim implements the API surface faithfully.
+
+| chrome API | Mobile implementation |
+|---|---|
+| `chrome.storage.local.get/set/remove/clear/getBytesInUse` | In-memory `Map` (authoritative working set) **persisted to `@capacitor/preferences`** with a `localStorage` mirror as a fast, race-free cold-start cache. Promise-based, matching Chrome's shapes: `get(string\|array\|object\|null)`, `set` (undefined ⇒ delete), `remove`, change events. |
+| `chrome.storage.session.get/set/remove` | In-memory `Map` **only** — deliberately *not* persisted, matching the extension's contract ("memory-backed, cleared when the browser closes"). On device this means the unlocked session is cleared on app restart ⇒ **re-unlock required**, which is the correct wallet behaviour. |
+| `chrome.storage.onChanged.addListener/removeListener` | Real fan-out: fires `(changes, areaName)` with `{oldValue,newValue}` per key. The lock-on-session-clear behaviour depends on this. |
+| `chrome.storage.sync` | Aliased to `local` (unused by the wallet). |
+
+Persistence detail: values are stored as JSON in Preferences (Preferences only
+holds strings). The **in-memory Map keeps the live objects intact within a
+session**; JSON round-trip only happens across restarts. Hydration awaits are
+wired into every `get`/`set`, so the first UI read never races the store
+becoming available. If nothing was ever written to Preferences, the sync
+`localStorage` cache bootstraps instantly.
+
+## 2. Runtime / WASM loading
+
+| chrome API | Mobile implementation |
+|---|---|
+| `chrome.runtime.getURL(path)` | Resolves `path` against the WebView origin (Capacitor serves `www/` at `https://localhost/`). `fetch(getURL('cardano_serialization_lib_bg.wasm'))` and `fetch(getURL('wallet-core.wasm'))` load from the bundled assets. |
+| `chrome.runtime.getManifest()` | Returns the **real** `manifest.json`, injected at build time as `window.__STARPORT_MANIFEST__`. `popup.js` uses `.version` / `.version_name`. |
+| `chrome.runtime.id` | `"starport-mobile"`. |
+| `chrome.runtime.sendMessage` | Resolves `{ ok:false, error:"…milestone: background messaging unavailable…" }`. Honest failure (never a hang). Only the custom-EVM "switch network for connected sites" UI uses it. |
+| `chrome.runtime.requestUpdateCheck` | `{ status:'no_update' }`. |
+| `chrome.runtime.management.getSelf` | Self-describing stub. |
+| `chrome.runtime.onMessage/onInstalled/onStartup/…` | Inert events. |
+
+**WASM:** `wallet-core.wasm` (10.3 MB, Emscripten) is loaded by the bundled
+loader relative to the script URL — it resolves to `https://localhost/wallet-core.wasm`
+and instantiates (streaming, with ArrayBuffer fallback). `cardano_serialization_lib_bg.wasm`
+(2.8 MB) is fetched via `chrome.runtime.getURL`. Both **work** — verified by
+creating a wallet (address derivation across chains requires WalletCore).
+
+## 3. Stubbed (extension-only, not applicable on mobile)
+
+| chrome API | Behaviour | Impact |
+|---|---|---|
+| `chrome.tabs.create/query/sendMessage` | No-ops (`create` logs, resolves a fake tab). | "Private Zcash" button opens a new tab in the extension; here it's a no-op. No crash. |
+| `chrome.windows.getCurrent/create/remove` | Stubs; `getCurrent` resolves `{id: undefined}` so the "Open in sidebar" button is left disabled. | Sidebar is an extension-surface concept. |
+| `chrome.sidePanel.open` | No-op. | — |
+| `chrome.action.setBadgeText/setBadgeBackgroundColor` | No-ops. | Toolbar badge is extension-only. |
+| `chrome.alarms.create/clear/onAlarm` | Implemented with `setTimeout` (best-effort). Not load-bearing: session expiry is enforced by `expiresAt` in `storage.session`. | — |
+| `chrome.permissions.request/contains` | Resolve `true`. | Host permissions are declared in the APK manifest, not requested at runtime. |
+| `chrome.declarativeNetRequest.*` | No-op stubs. | Used by the extension to relax CSP for RPC calls; the WebView has no such restriction. |
+| `chrome.management.getSelf` | Stub. | — |
+
+## 4. Disabled by design (later milestones)
+
+- **dApp injection** — `content.js` + `inpage.js` (the `window.starport`/EIP-1193
+  provider injected into web pages) are **not loaded**. On mobile there is no
+  web-page context to inject into. Their absence does not crash the app because
+  nothing in `popup.js` depends on them.
+- **`background.js`** (the MV3 service worker — dApp RPC, approvals, alarms,
+  cross-chain journey automation) is **not loaded**. The popup does its own
+  signing/derivation/portfolio directly (it reads `chrome.storage` directly, by
+  design — see `src/session.ts`), so the wallet is fully usable without it.
+- **WalletConnect** — not attempted (per milestone scope).
+
+## 5. Files NOT needed at runtime but copied for fidelity
+
+`background.js`, `content.js`, `inpage.js`, `approval.js`, `zcash-page.js`,
+`zcash.html`, `zcash-engine/` are copied into `www/` because they are part of the
+extension `dist/`. None are loaded by `index.html`. They can be pruned to shrink
+the APK (~58 MB of the 123 MB is `zcash-engine/`).
