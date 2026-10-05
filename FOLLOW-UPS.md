@@ -64,12 +64,23 @@ Ordered by what matters before this stops being a "milestone" and becomes a wall
    approval surface now renders on mobile as an in-page iframe overlay driven by
    `background.js` (see [ADAPTATIONS.md](./ADAPTATIONS.md) §4); WalletConnect
    signing requests open it with the decoded payload.
-7. **Private Zcash** — `zcash.html` + `zcash-engine/` are bundled but unreachable
-   (`chrome.tabs.create` is a no-op). Wire it as an in-app route if the shielded
-   feature is wanted; otherwise prune the 58 MB engine from `www/`.
-8. **Prune unused bundles** (`background.js`, `content.js`, `inpage.js`,
-   `approval.js`, `zcash-page.js`, `zcash-engine/`, the two `.mp4` hero videos) to
-   cut the APK from ~95 MB down to ~20 MB.
+7. **Private Zcash** — **REMOVED from the mobile build (product decision).**
+   Shielded Zcash cannot run in the Android system WebView — the threaded webzjs
+   WASM needs `SharedArrayBuffer`/cross-origin isolation, which the WebView does
+   not implement (COOP/COEP delivered but ignored; crbug 40914606 / 404645676,
+   WontFix) — so it was pure dead weight (~58 MB, ~58% of the APK). The engine +
+   screen are now **pruned** in `scripts/prepare-www.mjs`; the two UI entry points
+   ("Private Zcash" in More tools, the `s-zcash` settings row) render **disabled**
+   as an honest "Coming soon to mobile" item; the shim refuses the removed
+   `zcash.html` route. Re-adding it should use the **native SDK** path, not the
+   WASM engine — [docs/ZCASH-ANDROID-SDK-PLAN.md](./docs/ZCASH-ANDROID-SDK-PLAN.md).
+   Full detail:
+   [ADAPTATIONS.md](./ADAPTATIONS.md#6-private-zcash--removed-from-the-mobile-build-back-pocketed).
+   Prior (now-removed) evidence: [emulator-evidence/zcash](./emulator-evidence/zcash).
+8. **Prune unused bundles** — **PARTIAL (Zcash done).** `zcash-page.js` and the
+   ~58 MB `zcash-engine/` are pruned from the mobile build. Still unpruned:
+   `content.js`, `inpage.js`, and the two `.mp4` hero videos (25.9 MiB). Further
+   video/asset compression can take the APK lower (see [RELEASE.md](./RELEASE.md) §5).
 
 ## 🟡 Platform / release
 

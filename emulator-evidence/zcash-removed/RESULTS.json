@@ -1,0 +1,72 @@
+[
+  {
+    "name": "wallet home rendered",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "\"Private Zcash\" button present",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "button is disabled",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "button aria-disabled + marked off",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "button onclick cleared",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "click did NOT navigate away (no dead-end)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "wallet still functional (home present)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "settings row present",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "settings row disabled",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "settings row labelled \"Coming soon to mobile\"",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "settings row click no-op (no navigation)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "zcash.html returns 404",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "zcash-engine/webzjs_wallet.js returns 404",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "no page exceptions during the run",
+    "pass": true,
+    "extra": ""
+  }
+]

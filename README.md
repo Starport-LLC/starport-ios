@@ -13,12 +13,17 @@ the exact namespaces/methods declared, the UI, security rules, and — important
 what was verified on-device vs. what still needs a live relay. On-device evidence:
 **[emulator-evidence/wc/](./emulator-evidence/wc/)**.
 
-- Built APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **~98 MiB**
-- `sha256: b329a34b5f7acad453037b130285d087e64b2b50e501179336dcd8c03a5feffa`
+- Built APKs: `android/app/build/outputs/apk/release/app-universal-release.apk` — **37.9 MiB**
+  (debug: `.../debug/app-universal-debug.apk` — 42.8 MiB). The shielded-Zcash engine
+  (~58 MB) was **pruned** from the mobile build.
+- `sha256 (release, universal): fcdb5a2d348b7d7325ec8e6585e0b838620d5c21acf5bd05fa933d8bfbcef162`
 - On-device evidence: **[emulator-evidence/m3/VERIFICATION.md](./emulator-evidence/m3/VERIFICATION.md)**
-- Web layer: the extension's built `dist/` copied verbatim into `www/` (the same
-  `popup.js`, `wallet-core.wasm`, `cardano_serialization_lib_bg.wasm`,
-  `zcash-engine/`, icons, assets) plus a `chrome.*` shim and a mobile `index.html`.
+- Web layer: the extension's built `dist/` copied into `www/` (the same `popup.js`,
+  `wallet-core.wasm`, `cardano_serialization_lib_bg.wasm`, icons, assets) plus a
+  `chrome.*` shim and a mobile `index.html`. The shielded-Zcash surface
+  (`zcash.html`, `zcash-page.js`, `zcash-engine/`) is **pruned** — the mobile build
+  ships no Zcash engine
+  ([ADAPTATIONS.md §6](./ADAPTATIONS.md#6-private-zcash--removed-from-the-mobile-build-back-pocketed)).
 - Secrets (the sealed vault blob, account registry, passphrase, API keys) are now
   routed by the shim into a native **`SecureVault`** Capacitor plugin backed by
   **`EncryptedSharedPreferences` + an Android-Keystore `MasterKey`** — i.e. the

@@ -30,6 +30,16 @@ cpSync(DIST, WWW, { recursive: true });
 
 const manifest = JSON.parse(readFileSync(path.join(DIST, 'manifest.json'), 'utf8'));
 
+// --- 1b. drop the shielded-Zcash engine (mobile product decision) -----------
+// Shielded Zcash is back-pocketed for mobile: the threaded webzjs WASM engine
+// needs cross-origin isolation / SharedArrayBuffer, which the Android system
+// WebView does not provide (crbug 40914606 / 404645676, WontFix), so it can
+// never start here. The engine (~58 MB) and its screen are pruned from the
+// packaged layer so they are never assembled from the extension dist. The
+// Chrome extension keeps Zcash — only this mobile build loses it.
+const ZCASH_ARTIFACTS = ['zcash-engine', 'zcash.html', 'zcash.css', 'zcash-page.js'];
+for (const a of ZCASH_ARTIFACTS) rmSync(path.join(WWW, a), { recursive: true, force: true });
+
 // --- 2. mobile-only assets: shim + security layer + overrides ---------------
 cpSync(path.join(here, 'shim.js'), path.join(WWW, 'starport-mobile-shim.js'));
 cpSync(path.join(here, 'security.js'), path.join(WWW, 'starport-mobile-security.js'));
@@ -106,6 +116,14 @@ if (missing.length) {
   console.error('prepare-www: missing required files:', missing.join(', '));
   process.exit(1);
 }
+// The Zcash engine/screen must NOT be present in the packaged layer.
+const forbidden = ZCASH_ARTIFACTS.concat(['starport-mobile-zcash.js']);
+const stillThere = forbidden.filter((f) => existsSync(path.join(WWW, f)));
+if (stillThere.length) {
+  console.error('prepare-www: Zcash artifacts leaked into www/:', stillThere.join(', '));
+  process.exit(1);
+}
+console.log('prepare-www: shielded Zcash engine/screen pruned from www/');
 
 console.log(`prepare-www: www/ assembled from ${DIST}`);
 console.log(`  manifest version: ${manifest.version} (${manifest.version_name || 'n/a'})`);

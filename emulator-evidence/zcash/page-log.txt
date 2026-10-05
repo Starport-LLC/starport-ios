@@ -1,0 +1,290 @@
+[console] %cnative %cSecureVault.set (#24565346) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cPreferences.remove (#24565347) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.set (#24565348) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cPreferences.remove (#24565349) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.set (#24565346) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] %cresult %cPreferences.remove (#24565347) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] %cresult %cSecureVault.set (#24565348) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] %cresult %cPreferences.remove (#24565349) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] %cnative %cSecureVault.canAuthenticate (#24565350) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] sigmaRadians, 0.06, is too large and will clip, as it requested 30 samples when the maximum is set to 20
+[console] sigmaRadians, 0.06, is too large and will clip, as it requested 30 samples when the maximum is set to 20
+[console] %cnative %cSecureVault.set (#24565351) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cPreferences.remove (#24565352) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cPreferences.set (#24565353) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.canAuthenticate (#24565350) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"available":true,"status":0,"statusName":"SUCCESS","deviceCredentialAvailable":true,"enabled":false}
+[console] console.groupEnd
+[console] %cresult %cSecureVault.set (#24565351) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] %cresult %cPreferences.remove (#24565352) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] %cresult %cPreferences.set (#24565353) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] 
+[console] console.groupEnd
+[console] [shim] chrome.tabs.create -> https://localhost/zcash.html
+[console] [starport-mobile] chrome.* shim installed (preferences backend: capacitor )
+[console] [starport-mobile] runtime message bus ready (__starportBus); background.js signer will register on load.
+[console] %cnative %cPreferences.keys (#11626684) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#11626685) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#11626686) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] [starport-sec] clipboard auto-clear patch installed
+[console] [starport-sec] security layer installed (native bridge: true)
+[console] [starport-mobile] zcash screen bootstrap ready (in-app route; back + clipboard + lock-return)
+[console] %cresult %cPreferences.keys (#11626684) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_active_account","starport_integrity_warned"]}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#11626687) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#11626687) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"\"acct_main\""}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#11626688) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#11626688) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"true"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.keys (#11626689) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.keys (#11626689) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_vault","starport_has_passphrase","starport_accounts"]}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#11626690) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#11626690) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"{\"v\":1,\"salt\":\"PrHwYHJa78MKRaAGE0nhNA==\",\"iv\":\"PJwzwWoFA7BjiRdF\",\"ciphertext\":\"UL+eLubrnxZDkecicGuMB1kD3VHvt1qtQDl9/qkxSoJ80m7tQw42FRH6LeXbMh7PpNlPkm/jX6SKAF3xxGVLYObtcaADlxxcRHvlPEsAhZNQ0J9yDL2blQV88dQyNjCYiqDUn/svbr5XwuS3i7BKO9TFM/+yONdxd3pwAiVEp6KItwJd0stwaJhOKkAHmIS03Gv6yyasAP7hvmU72ScAdvdTTXtayPgjXxa/\"}"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#11626691) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#11626691) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"false"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#11626692) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#11626692) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"[{\"id\":\"acct_main\",\"name\":\"Main\",\"kind\":\"derived\",\"index\":0,\"createdAt\":1791195759223}]"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.getDeviceIntegrity (#11626693) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] [starport-mobile] chrome.* shim installed (preferences backend: capacitor )
+[console] [starport-mobile] runtime message bus ready (__starportBus); background.js signer will register on load.
+[console] %cnative %cPreferences.keys (#118757291) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#118757292) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#118757293) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] [starport-sec] clipboard auto-clear patch installed
+[console] [starport-sec] security layer installed (native bridge: true)
+[console] %cresult %cPreferences.keys (#118757291) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_active_account","starport_integrity_warned"]}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#118757294) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#118757294) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"\"acct_main\""}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#118757295) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#118757295) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"true"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.keys (#118757296) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.keys (#118757296) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_vault","starport_has_passphrase","starport_accounts"]}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#118757297) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#118757297) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"{\"v\":1,\"salt\":\"PrHwYHJa78MKRaAGE0nhNA==\",\"iv\":\"PJwzwWoFA7BjiRdF\",\"ciphertext\":\"UL+eLubrnxZDkecicGuMB1kD3VHvt1qtQDl9/qkxSoJ80m7tQw42FRH6LeXbMh7PpNlPkm/jX6SKAF3xxGVLYObtcaADlxxcRHvlPEsAhZNQ0J9yDL2blQV88dQyNjCYiqDUn/svbr5XwuS3i7BKO9TFM/+yONdxd3pwAiVEp6KItwJd0stwaJhOKkAHmIS03Gv6yyasAP7hvmU72ScAdvdTTXtayPgjXxa/\"}"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#118757298) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#118757298) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"false"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#118757299) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#118757299) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"[{\"id\":\"acct_main\",\"name\":\"Main\",\"kind\":\"derived\",\"index\":0,\"createdAt\":1791195759223}]"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.getDeviceIntegrity (#118757300) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.getDeviceIntegrity (#118757300) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"rooted":true,"emulator":true,"reasons":["build type is userdebug"],"emulatorReasons":["model=sdk_gphone64_x86_64","hardware=ranchu","product=sdk_gphone64_x86_64"]}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.canAuthenticate (#118757301) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] sigmaRadians, 0.06, is too large and will clip, as it requested 30 samples when the maximum is set to 20
+[console] sigmaRadians, 0.06, is too large and will clip, as it requested 30 samples when the maximum is set to 20
+[console] %cresult %cSecureVault.canAuthenticate (#118757301) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"available":true,"status":0,"statusName":"SUCCESS","deviceCredentialAvailable":true,"enabled":false}
+[console] console.groupEnd
+[console] [shim] chrome.tabs.create -> https://localhost/zcash.html
+[console] [starport-mobile] chrome.* shim installed (preferences backend: capacitor )
+[console] [starport-mobile] runtime message bus ready (__starportBus); background.js signer will register on load.
+[console] %cnative %cPreferences.keys (#57373611) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#57373612) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#57373613) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] [starport-sec] clipboard auto-clear patch installed
+[console] [starport-sec] security layer installed (native bridge: true)
+[console] [starport-mobile] zcash screen bootstrap ready (in-app route; back + clipboard + lock-return)
+[console] %cresult %cPreferences.keys (#57373611) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_active_account","starport_integrity_warned"]}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#57373614) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#57373614) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"\"acct_main\""}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#57373615) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#57373615) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"true"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.keys (#57373616) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.keys (#57373616) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_vault","starport_has_passphrase","starport_accounts"]}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#57373617) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#57373617) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"{\"v\":1,\"salt\":\"PrHwYHJa78MKRaAGE0nhNA==\",\"iv\":\"PJwzwWoFA7BjiRdF\",\"ciphertext\":\"UL+eLubrnxZDkecicGuMB1kD3VHvt1qtQDl9/qkxSoJ80m7tQw42FRH6LeXbMh7PpNlPkm/jX6SKAF3xxGVLYObtcaADlxxcRHvlPEsAhZNQ0J9yDL2blQV88dQyNjCYiqDUn/svbr5XwuS3i7BKO9TFM/+yONdxd3pwAiVEp6KItwJd0stwaJhOKkAHmIS03Gv6yyasAP7hvmU72ScAdvdTTXtayPgjXxa/\"}"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#57373618) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#57373618) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"false"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#57373619) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#57373619) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"[{\"id\":\"acct_main\",\"name\":\"Main\",\"kind\":\"derived\",\"index\":0,\"createdAt\":1791195759223}]"}
+[console] console.groupEnd
+[console] [starport-mobile] chrome.* shim installed (preferences backend: capacitor )
+[console] [starport-mobile] runtime message bus ready (__starportBus); background.js signer will register on load.
+[console] %cnative %cPreferences.keys (#73829084) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#73829085) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cnative %cSecureVault.addListener (#73829086) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] [starport-sec] clipboard auto-clear patch installed
+[console] [starport-sec] security layer installed (native bridge: true)
+[console] %cresult %cPreferences.keys (#73829084) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_active_account","starport_integrity_warned"]}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#73829087) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#73829087) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"\"acct_main\""}
+[console] console.groupEnd
+[console] %cnative %cPreferences.get (#73829088) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cPreferences.get (#73829088) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"true"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.keys (#73829089) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.keys (#73829089) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"keys":["starport_vault","starport_has_passphrase","starport_accounts"]}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#73829090) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#73829090) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"{\"v\":1,\"salt\":\"PrHwYHJa78MKRaAGE0nhNA==\",\"iv\":\"PJwzwWoFA7BjiRdF\",\"ciphertext\":\"UL+eLubrnxZDkecicGuMB1kD3VHvt1qtQDl9/qkxSoJ80m7tQw42FRH6LeXbMh7PpNlPkm/jX6SKAF3xxGVLYObtcaADlxxcRHvlPEsAhZNQ0J9yDL2blQV88dQyNjCYiqDUn/svbr5XwuS3i7BKO9TFM/+yONdxd3pwAiVEp6KItwJd0stwaJhOKkAHmIS03Gv6yyasAP7hvmU72ScAdvdTTXtayPgjXxa/\"}"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#73829091) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#73829091) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"false"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.get (#73829092) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] %cresult %cSecureVault.get (#73829092) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"value":"[{\"id\":\"acct_main\",\"name\":\"Main\",\"kind\":\"derived\",\"index\":0,\"createdAt\":1791195759223}]"}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.canAuthenticate (#73829093) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd
+[console] sigmaRadians, 0.06, is too large and will clip, as it requested 30 samples when the maximum is set to 20
+[console] sigmaRadians, 0.06, is too large and will clip, as it requested 30 samples when the maximum is set to 20
+[console] %cresult %cSecureVault.canAuthenticate (#73829093) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[console] {"available":true,"status":0,"statusName":"SUCCESS","deviceCredentialAvailable":true,"enabled":false}
+[console] console.groupEnd
+[console] %cnative %cSecureVault.getDeviceIntegrity (#73829094) font-weight: lighter; color: gray font-weight: bold; color: #000
+[console] Object
+[console] console.groupEnd

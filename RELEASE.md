@@ -134,7 +134,8 @@ four split APKs are byte-identical (`e6b16bbb…`). They are still enabled for
 sideloading hygiene and future native deps.
 
 ### Where the remaining savings are (product decisions, not build config)
-- **Prune the 58 MiB Zcash engine** → APK ~38 MiB (see §5).
+- ~~**Prune the 58 MiB Zcash engine** → APK ~38 MiB (see §5).~~ **✅ DONE** —
+  applied in §5; the table above is the pre-prune (Milestone-5) baseline.
 - **Prune/stream the two hero `.mp4`s (25.9 MiB) + `portal-frame.png`** → a
   further ~25 MiB (decode to WebP / ship the motion as a compressed asset /
   lazy-download).
@@ -142,28 +143,36 @@ sideloading hygiene and future native deps.
 
 ---
 
-## 5. Recommendation — the 58 MiB Zcash engine
+## 5. ✅ APPLIED — the 58 MiB Zcash engine was pruned
 
-**Prune it from the v1 mobile build; re-add as an opt-in/lazy-loaded module.**
+**Product decision (applied):** shielded Zcash is back-pocketed for mobile, and
+the engine was removed from the mobile build. The Chrome extension keeps Zcash;
+only this Android build loses it.
 
-Rationale:
-- **It is unreachable today.** `FOLLOW-UPS.md` §7: `zcash.html` + `zcash-engine/`
-  are bundled, but the "Private Zcash" entry point calls `chrome.tabs.create`,
-  which the mobile shim stubs to a **no-op**. There is no in-app route to it, so
-  the 58 MiB can never be loaded by a user right now.
-- **It is the single biggest driver** — 52.5 MiB of 90.5 MiB (**58%**). Removing
-  it alone takes the APK to **~38 MiB** and the store download correspondingly.
+Rationale (why it was dead weight):
+- **It could never start on Android.** The threaded webzjs WASM needs
+  `SharedArrayBuffer` / cross-origin isolation, which the Android system WebView
+  does not implement (COOP/COEP delivered but ignored; crbug 40914606 / 404645676,
+  WontFix). No user could ever reach shielded Zcash in this build.
+- **It was the single biggest driver** — 52.5 MiB of 90.5 MiB (**58%**).
 - **Shielded Zcash is not required for v1.** The v1 wallet's core promise is
-  self-custody across X1/Solana/EVM/Sui/Tron/Bitcoin + Teleporter routing. A
-  transparent/unshielded path or a later "Add Zcash (shielded) — 58 MB download"
-  flow is a better fit than shipping a dead 58 MiB in every install.
-- **If shielded Zcash is wanted at v1 anyway**, at minimum wire an in-app route
-  so the asset is actually usable — otherwise it is pure dead weight.
+  self-custody across X1/Solana/EVM/Sui/Tron/Bitcoin + Teleporter routing.
 
-Suggested implementation (follow-up): drop `zcash-engine/` + `zcash-page.js` from
-`www/` in `scripts/prepare-www.mjs` (feature-flagged), and lazy-fetch the engine
-into app storage on first use. **This is a product call — not done in this pass;
-the shipped build is functionally identical to the extension.**
+What was done:
+- `scripts/prepare-www.mjs` now deletes `www/zcash-engine/`, `www/zcash.html`,
+  `www/zcash.css` and `www/zcash-page.js` after the extension `dist/` copy, and
+  **fails the build if any Zcash artifact leaks back in**.
+- The two UI entry points ("Private Zcash" in More tools; the `s-zcash` settings
+  row) render **disabled** as an honest "Coming soon to mobile" item via
+  `scripts/shim.js`; the shim also refuses the removed `zcash.html` route.
+- Removed: `scripts/zcash-mobile.js`, `CrossOriginIsolatedWebViewClient.java`, the
+  `MainActivity.onBackPressed` Zcash case, and `test/zcash-emulator-verify.mjs`.
+
+Re-adding it should go through the **native SDK** path, not the WASM engine —
+[docs/ZCASH-ANDROID-SDK-PLAN.md](./docs/ZCASH-ANDROID-SDK-PLAN.md).
+
+The remaining size levers (unchanged): the two hero `.mp4`s (25.9 MiB) +
+`portal-frame.png`, and pruning `content.js`/`inpage.js`.
 
 ---
 

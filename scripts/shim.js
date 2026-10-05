@@ -40,7 +40,14 @@
  *                                  content-script-style sender (used by the
  *                                  WalletConnect wallet module).
  *   chrome.alarms.*             -> setTimeout-based (best effort).
- *   chrome.tabs / action / sidePanel / declarativeNetRequest /
+ *   chrome.tabs.create(url)     -> in-app routing. A same-origin extension
+ *                                  page is opened by navigating this WebView
+ *                                  (full-screen route); an external URL is
+ *                                  handed to the platform browser. The in-memory
+ *                                  session is handed off across the route so the
+ *                                  wallet page's session is shared. (The removed
+ *                                  zcash.html route is blocked — see below.)
+ *   chrome.tabs.* (other) / action / sidePanel / declarativeNetRequest /
  *   management / permissions    -> inert stubs.
  *
  * NOT provided: content-script / dApp injection into real web pages (content.js,
@@ -252,12 +259,47 @@
 
   // ------------------------------------------------------------- session area
   // Memory-backed store (chrome.storage.session) — intentionally NOT persisted.
+  //
+  // In the extension, storage.session lives at the BROWSER level and is shared
+  // by every extension page (the popup, the approval surface, and any page
+  // opened with chrome.tabs.create). On mobile there is ONE WebView, so opening
+  // another extension page is an in-app NAVIGATION -> a new document whose shim
+  // would otherwise start with an EMPTY session map and wrongly report "wallet
+  // locked".
+  //
+  // The session therefore hands off across a same-tab navigation through
+  // `window.name` — a browsing-context string that survives a same-origin
+  // navigation and is NEVER written to disk (it keeps the same in-memory-only
+  // trust model as storage.session). Whenever the session key is removed
+  // (lock / expiry / auto-lock) the handoff is wiped, so going "back" can never
+  // replay a session that was locked on another route.
+  var SESSION_KEY = 'starport_session';
+  var SESSION_NAME_PREFIX = 'starport.session:';
   var sessionStore = new Map();
+  try {
+    var __name = String(globalThis.name || '');
+    if (__name.indexOf(SESSION_NAME_PREFIX) === 0) {
+      var __handoff = JSON.parse(__name.slice(SESSION_NAME_PREFIX.length));
+      Object.keys(__handoff || {}).forEach(function (k) { sessionStore.set(k, __handoff[k]); });
+    }
+  } catch (e) { /* malformed handoff — start with an empty session */ }
+  function handOffSession() {
+    try {
+      var out = {};
+      sessionStore.forEach(function (v, k) { out[k] = v; });
+      globalThis.name = SESSION_NAME_PREFIX + JSON.stringify(out);
+    } catch (e) { /* window.name unavailable — the session simply won't survive the route */ }
+  }
+  function clearSessionHandoff() {
+    try { if (String(globalThis.name || '').indexOf(SESSION_NAME_PREFIX) === 0) globalThis.name = ''; } catch (e) {}
+  }
 
   // -------------------------------------------------------------- change fanout
   var changeListeners = new Set();
   function fireChanges(area, changes) {
     if (!changes || Object.keys(changes).length === 0) return;
+    // A cleared wallet session must not survive in the navigation handoff.
+    if (area === 'session' && changes[SESSION_KEY] && changes[SESSION_KEY].newValue === undefined) clearSessionHandoff();
     changeListeners.forEach(function (fn) { try { fn(changes, area); } catch (e) { console.error('[shim] onChanged listener error', e); } });
   }
 
@@ -475,10 +517,34 @@
   };
 
   // ----------------------------------------------------------------------- tabs
+  // In-app routing for extension pages. Pages that live in www/ share the
+  // WebView origin and open as a full-screen in-app route by navigating this
+  // WebView; the browsing-context name carries the in-memory session across
+  // that navigation (see the session area above). External http(s) links are
+  // handed to the platform: Capacitor's WebViewClient turns a navigation to a
+  // non-app origin into an ACTION_VIEW intent (system browser).
+  function isInternalUrl(url) {
+    try {
+      var u = new URL(String(url || ''), resolveUrl(''));
+      var here = new URL(resolveUrl(''));
+      return u.origin === here.origin;
+    } catch (e) { return false; }
+  }
   var tabs = {
     create: function (opts) {
-      console.info('[shim] chrome.tabs.create is a no-op on mobile:', opts && opts.url);
-      return Promise.resolve({ id: 1, url: (opts && opts.url) || '' });
+      var url = (opts && opts.url) || '';
+      console.info('[shim] chrome.tabs.create ->', url);
+      // The shielded-Zcash screen was pruned from the mobile build (see
+      // scripts/prepare-www.mjs). Never dead-end into the removed page.
+      if (typeof url === 'string' && url.indexOf('zcash.html') !== -1) {
+        console.warn('[shim] chrome.tabs.create blocked: zcash.html is not part of the mobile build');
+        return Promise.resolve({ id: 1, url: url });
+      }
+      try {
+        if (isInternalUrl(url)) handOffSession();
+        globalThis.location.assign(url);
+      } catch (e) { console.warn('[shim] chrome.tabs.create navigation failed', e); }
+      return Promise.resolve({ id: 1, url: url });
     },
     query: function () { return Promise.resolve([]); },
     get: function () { return Promise.resolve(null); },
@@ -653,6 +719,64 @@
     // provider bridge used by the WalletConnect wallet module (see runtime.__sendProviderRequest)
     __starport: { sendProviderRequest: function (p) { return runtime.__sendProviderRequest(p); } },
   };
+
+  // ---------------------------------------------- mobile UI: Private Zcash off
+  // Shielded Zcash is not part of the mobile build: the threaded webzjs WASM
+  // engine cannot run in the Android system WebView (no cross-origin isolation
+  // / SharedArrayBuffer). The wallet still renders its two entry points
+  // ("Private Zcash" in More tools and the "s-zcash" settings row); disable
+  // them as an honest "coming soon" item so nothing dead-ends or crashes.
+  // Re-applied on every render because the popup re-serialises views from
+  // template strings (the observer runs after the template is inserted AND its
+  // onclick assigned, in the same task).
+  function neutralizeZcashEntrypoints() {
+    try {
+      var doc = globalThis.document;
+      if (!doc) return;
+      var ids = ['private-zcash', 's-zcash'];
+      for (var i = 0; i < ids.length; i++) {
+        var el = doc.getElementById(ids[i]);
+        if (!el || el.getAttribute('data-starport-zcash-off') === '1') continue;
+        el.setAttribute('data-starport-zcash-off', '1');
+        try { el.onclick = null; } catch (e) {}
+        el.setAttribute('disabled', 'disabled');
+        el.setAttribute('aria-disabled', 'true');
+        el.setAttribute('title', 'Private Zcash is not available on mobile yet.');
+        el.style.opacity = '0.5';
+        el.style.cursor = 'not-allowed';
+        if (ids[i] === 's-zcash') {
+          var small = el.querySelector('small');
+          if (small) small.textContent = 'Coming soon to mobile';
+        }
+      }
+    } catch (e) {}
+  }
+  function watchForZcashEntrypoints() {
+    neutralizeZcashEntrypoints();
+    try {
+      var doc = globalThis.document;
+      if (doc && typeof MutationObserver === 'function' && doc.documentElement) {
+        var scheduled = false;
+        var obs = new MutationObserver(function () {
+          if (scheduled) return;
+          scheduled = true;
+          var run = function () { scheduled = false; neutralizeZcashEntrypoints(); };
+          if (typeof globalThis.requestAnimationFrame === 'function') globalThis.requestAnimationFrame(run);
+          else setTimeout(run, 16);
+        });
+        obs.observe(doc.documentElement, { childList: true, subtree: true });
+      }
+    } catch (e) {}
+    // Belt and braces for late SPA renders that mutate before we observe.
+    [800, 2000, 4000].forEach(function (t) { setTimeout(neutralizeZcashEntrypoints, t); });
+  }
+  if (globalThis.document) {
+    if (globalThis.document.readyState === 'loading') {
+      globalThis.document.addEventListener('DOMContentLoaded', watchForZcashEntrypoints, { once: true });
+    } else {
+      watchForZcashEntrypoints();
+    }
+  }
 
   console.info('[starport-mobile] chrome.* shim installed (preferences backend:', prefs() ? 'capacitor' : 'localStorage-only (will upgrade if bridge appears)', ')');
   console.info('[starport-mobile] runtime message bus ready (__starportBus); background.js signer will register on load.');

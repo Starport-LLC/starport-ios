@@ -55,7 +55,8 @@ creating a wallet (address derivation across chains requires WalletCore).
 
 | chrome API | Behaviour | Impact |
 |---|---|---|
-| `chrome.tabs.create/query/sendMessage` | No-ops (`create` logs, resolves a fake tab). | "Private Zcash" button opens a new tab in the extension; here it's a no-op. No crash. |
+| `chrome.tabs.create(url)` | **In-app route** (generic): a same-origin extension page would be opened by navigating this WebView (full-screen route); the in-memory session is handed across the navigation (window.name). An external URL is handed to the platform (system browser). The removed `zcash.html` route is refused. | No shipped screen uses it today; the shielded-Zcash screen was pruned from the mobile build. See §6. |
+| `chrome.tabs.query/get/update/remove/sendMessage` | No-op stubs. | Not used by the wallet. |
 | `chrome.windows.getCurrent/create/remove` | Stubs; `getCurrent` resolves `{id: undefined}` so the "Open in sidebar" button is left disabled. | Sidebar is an extension-surface concept. |
 | `chrome.sidePanel.open` | No-op. | — |
 | `chrome.action.setBadgeText/setBadgeBackgroundColor` | No-ops. | Toolbar badge is extension-only. |
@@ -112,7 +113,49 @@ uses for its own `#lock` button, so its own unlock screen returns. Full detail:
 
 ## 5. Files NOT needed at runtime but copied for fidelity
 
-`background.js`, `content.js`, `inpage.js`, `approval.js`, `zcash-page.js`,
-`zcash.html`, `zcash-engine/` are copied into `www/` because they are part of the
-extension `dist/`. None are loaded by `index.html`. They can be pruned to shrink
-the APK (~58 MB of the 123 MB is `zcash-engine/`).
+`background.js`, `content.js`, `inpage.js`, `approval.js` are copied into `www/`
+because they are part of the extension `dist/`. `background.js` **is** loaded by
+`index.html` (Milestone 4, the real signer). `content.js`/`inpage.js` are not
+loaded and can be pruned. The shielded-Zcash surface (`zcash.html`, `zcash.css`,
+`zcash-page.js`, `zcash-engine/`) is **pruned** — see §6.
+
+## 6. Private Zcash — removed from the mobile build (back-pocketed)
+
+**Product decision:** shielded Zcash is not shipped on mobile. The engine cannot
+run in the Android system WebView anyway (see below), so it was pure dead weight
+in every install.
+
+The Chrome extension keeps its "Private Zcash" button + tab. On mobile:
+
+- The **engine and screen are pruned** by `scripts/prepare-www.mjs`:
+  `www/zcash-engine/` (~58 MB), `www/zcash.html`, `www/zcash.css` and
+  `www/zcash-page.js` are removed after the extension `dist/` copy and are never
+  assembled into the APK.
+- The wallet still *renders* its two entry points ("Private Zcash" in **More
+  tools**, and the **`s-zcash`** settings row). `scripts/shim.js` disables them at
+  runtime as an honest **"Coming soon to mobile"** item — `disabled` +
+  `aria-disabled`, `onclick` cleared, re-applied on every SPA render — so nothing
+  dead-ends or crashes.
+- `scripts/shim.js` → `chrome.tabs.create` **refuses the removed `zcash.html`
+  route** (defense in depth); the generic in-app routing + `window.name` session
+  handoff stay for any future same-origin route.
+- Removed with the feature: `scripts/zcash-mobile.js` (→
+  `starport-mobile-zcash.js`), the `MainActivity.onBackPressed` Zcash special
+  case, the `CrossOriginIsolatedWebViewClient` (it only added COOP/COEP to
+  `zcash*` responses), and `test/zcash-emulator-verify.mjs`.
+
+### Why it cannot run on Android (unchanged finding)
+
+The webzjs engine (52 MiB WASM, wasm-bindgen-rayon) needs a **shared-memory
+thread pool**, i.e. `SharedArrayBuffer`, which requires a **cross-origin isolated**
+document; `zcash-page.js` refuses to load the engine unless
+`crossOriginIsolated === true`. **Android WebView does not implement
+cross-origin isolation** — the COOP/COEP headers were on the response (verified on
+device) yet `crossOriginIsolated` stayed `false` and `SharedArrayBuffer` was
+`undefined`. Chromium closed the WebView SharedArrayBuffer request as WontFix
+(single renderer per app): crbug 40914606 / 404645676. iOS `WKWebView` *does*
+support cross-origin isolation (15.2+), as does a desktop browser.
+
+Re-adding shielded Zcash to mobile should go through the **native SDK** path, not
+the WASM engine — scoping/plan: [docs/ZCASH-ANDROID-SDK-PLAN.md](./docs/ZCASH-ANDROID-SDK-PLAN.md).
+Prior (now-removed) on-device evidence: `emulator-evidence/zcash/`.

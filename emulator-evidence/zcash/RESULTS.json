@@ -1,0 +1,137 @@
+[
+  {
+    "name": "chrome.* shim installed",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "wallet page NOT cross-origin isolated (scoped to zcash only)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mnemonic shown",
+    "pass": true,
+    "extra": "24 words"
+  },
+  {
+    "name": "create → Home",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "Home rendered",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "session present (unlocked)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "\"Private Zcash\" button present + tapped",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "navigated to zcash.html (in-app route)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "chrome.* shim present on the zcash screen",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mobile zcash bootstrap present (back control)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "engine URL resolves on this origin",
+    "pass": true,
+    "extra": "https://localhost/zcash-engine/webzjs_wallet.js"
+  },
+  {
+    "name": "Web Locks available",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "IndexedDB available (shielded checkpoint store)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "engine JS served (200)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "engine WASM served (200, ~52 MiB)",
+    "pass": true,
+    "extra": "57.6 MiB, application/wasm"
+  },
+  {
+    "name": "WebView does NOT provide cross-origin isolation (blocks the threaded WASM engine)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "SharedArrayBuffer unavailable in the WebView",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "isolation headers delivered (but ignored by WebView)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "capability notice surfaced (honest degradation, no cryptic error)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "engine start disabled on this device",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "engine module imports and exports WebWallet + initThreadPool",
+    "pass": true,
+    "extra": "{\"ok\":true,\"hasWebWallet\":true,\"hasInitThreadPool\":true}"
+  },
+  {
+    "name": "back control present",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "back navigated to the wallet",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "wallet rendered after back",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "session survived the round trip (wallet still unlocked)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "re-entered the zcash route",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "hardware BACK returned to the wallet",
+    "pass": true,
+    "extra": "https://localhost/index.html"
+  }
+]
