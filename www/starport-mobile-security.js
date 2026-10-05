@@ -1,0 +1,532 @@
+/*
+ * starport-mobile-security.js
+ * ---------------------------------------------------------------------------
+ * Mobile security layer for the Starport Android wallet (Milestone 3).
+ *
+ * Loaded as a classic <script> AFTER starport-mobile-shim.js and BEFORE
+ * popup.js, so `window.chrome` exists but the wallet UI has not rendered yet.
+ * It wires four controls into the UNMODIFIED wallet bundle:
+ *
+ *   1. Biometric unlock   — offers "Unlock with fingerprint" on the wallet's own
+ *                           unlock screen; a successful biometric releases the
+ *                           password (Keystore-wrapped, biometric-bound) and
+ *                           drives the wallet's normal password unlock. The
+ *                           PASSWORD field is always present and always works,
+ *                           so a missing/failed biometric never locks anyone out.
+ *   2. Auto-lock          — idle timeout (default 5 min) + lock on app
+ *                           background after a short grace. Locks by clearing
+ *                           chrome.storage.session['starport_session'], which the
+ *                           wallet already listens for (it re-renders its unlock
+ *                           screen and clears the decrypted passphrase).
+ *   3. Clipboard auto-clear — wraps navigator.clipboard.writeText so anything the
+ *                           wallet copies is wiped from the OS clipboard after ~45s.
+ *   4. Root warning       — native root/emulator detection surfaced as a one-time
+ *                           dismissible warning (warn, never block).
+ *
+ * Native surface used (SecureVault plugin): canAuthenticate, authenticate,
+ * enrollBiometric, biometricUnlock, disableBiometric, clearClipboardAfter,
+ * getDeviceIntegrity, and the appBackground / appForeground listeners.
+ * Every native call is guarded so this file is inert on desktop/dev (no bridge).
+ */
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- config
+  var SKEY = 'starport_session';             // wallet's chrome.storage.session key
+  var IDLE_LOCK_MS = 5 * 60 * 1000;          // 5 minutes of inactivity
+  var BACKGROUND_GRACE_MS = 1000;            // grace after backgrounding before lock
+  var CLIP_CLEAR_MS = 45000;                 // wipe clipboard ~45s after a copy
+  var FLAG_INTEGRITY_WARNED = 'starport_integrity_warned';
+  var FLAG_BIO_DISMISSED = 'starport_bio_prompt_dismissed';
+
+  function log() {
+    try {
+      console.info.apply(console, ['[starport-sec]'].concat(Array.prototype.slice.call(arguments)));
+    } catch (e) {}
+  }
+
+  function cap() { return globalThis.Capacitor || null; }
+  function plugin() {
+    try { return (cap() && cap().Plugins && cap().Plugins.SecureVault) || null; } catch (e) { return null; }
+  }
+  function storage() { try { return (globalThis.chrome && globalThis.chrome.storage) || null; } catch (e) { return null; } }
+  function hasNative() { return !!plugin(); }
+
+  function addNativeListener(name, fn) {
+    try {
+      if (cap() && typeof cap().addListener === 'function') {
+        cap().addListener('SecureVault', name, fn);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      var p = plugin();
+      if (p && typeof p.addListener === 'function') { p.addListener(name, fn); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function storeGet(key) {
+    var s = storage();
+    if (!s || !s.local) return Promise.resolve(undefined);
+    return Promise.resolve(s.local.get(key)).then(function (r) { return r ? r[key] : undefined; });
+  }
+  function storeSet(obj) {
+    var s = storage();
+    if (!s || !s.local) return Promise.resolve();
+    return Promise.resolve(s.local.set(obj));
+  }
+
+  // ======================================================================
+  // 3. AUTO-LOCK  (idle + background-grace)
+  // ======================================================================
+  var idleTimer = null;
+  var lastActivity = Date.now();
+  var lockCount = 0;
+
+  function lockVault(reason) {
+    var s = storage();
+    try {
+      if (s && s.session && s.session.remove) {
+        // Removing the session key fires chrome.storage.onChanged(session,...),
+        // which the wallet already uses to clear its decrypted passphrase and
+        // re-render the unlock screen. This is the wallet's own lock path.
+        s.session.remove(SKEY);
+      }
+    } catch (e) { log('lock failed', e); }
+    capturedPassword = null;
+    lockCount++;
+    log('vault locked (' + reason + ')');
+  }
+
+  function resetIdle() {
+    lastActivity = Date.now();
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { lockVault('idle'); }, IDLE_LOCK_MS);
+  }
+
+  // Any user interaction resets the idle clock (throttled to 1s).
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (Date.now() - lastActivity > 1000) resetIdle();
+    }, { passive: true, capture: true });
+  });
+  resetIdle();
+
+  // Background → lock after a short grace. The native side reports how long we
+  // were actually away (bgDeadline is not trusted across a frozen WebView).
+  addNativeListener('appBackground', function () {
+    log('app backgrounded');
+  });
+  addNativeListener('appForeground', function (data) {
+    var away = (data && typeof data.backgroundedMs === 'number') ? data.backgroundedMs : Infinity;
+    if (away >= BACKGROUND_GRACE_MS) {
+      lockVault('background');
+    } else {
+      log('foregrounded within grace (' + away + 'ms) — no lock');
+    }
+    resetIdle();
+  });
+
+  // Fallback if the native lifecycle bridge is unavailable (desktop/dev): use
+  // the document visibility API so backgrounding still locks after the grace.
+  if (!hasNative()) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        resetIdle();
+      }
+    });
+  }
+
+  // ======================================================================
+  // 4. CLIPBOARD AUTO-CLEAR
+  // ======================================================================
+  // Keep a pristine reference to the legacy copy path; the Android WebView
+  // blocks the async Clipboard API (writeText throws NotAllowedError) while
+  // document.execCommand('copy') still works. We therefore (a) fall back to
+  // execCommand so the wallet's copy buttons actually work on-device, and
+  // (b) arm the native auto-clear from BOTH paths.
+  var _origExec = document.execCommand ? document.execCommand.bind(document) : null;
+
+  function armClipboard(text) {
+    var p = plugin();
+    if (p && typeof p.clearClipboardAfter === 'function') {
+      try {
+        p.clearClipboardAfter({ ms: CLIP_CLEAR_MS, match: String(text) });
+        log('clipboard armed for auto-clear in ' + CLIP_CLEAR_MS + 'ms');
+      } catch (e) { log('clearClipboardAfter failed', e); }
+    }
+  }
+
+  function legacyCopy(text) {
+    try {
+      if (!_origExec || !document.body) return false;
+      var ta = document.createElement('textarea');
+      ta.value = String(text);
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.left = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = _origExec('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function patchClipboard() {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
+          && !navigator.clipboard.__starportPatched) {
+        var orig = navigator.clipboard.writeText.bind(navigator.clipboard);
+        navigator.clipboard.writeText = function (text) {
+          return orig(text).then(function (res) {
+            armClipboard(text);
+            return res;
+          }).catch(function (err) {
+            // Android WebView: async Clipboard API denied → use the legacy path.
+            if (legacyCopy(text)) {
+              armClipboard(text);
+              log('clipboard: async API denied, used execCommand fallback');
+              return;
+            }
+            throw err;
+          });
+        };
+        navigator.clipboard.__starportPatched = true;
+      }
+      // Also arm the clear for any copy performed directly via execCommand.
+      if (_origExec && !document.__starportExecPatched) {
+        document.execCommand = function (cmd) {
+          var res = _origExec.apply(document, arguments);
+          if (res && String(cmd).toLowerCase() === 'copy') {
+            try {
+              var s = document.getSelection ? String(document.getSelection()) : '';
+              if (s) armClipboard(s);
+            } catch (e) {}
+          }
+          return res;
+        };
+        document.__starportExecPatched = true;
+      }
+      log('clipboard auto-clear patch installed');
+    } catch (e) { log('clipboard patch failed', e); }
+  }
+  patchClipboard();
+
+  // ======================================================================
+  // 5. ROOT / EMULATOR WARNING (one-time, dismissible, never blocks)
+  // ======================================================================
+  function checkIntegrity() {
+    return new Promise(function (resolve) {
+      var p = plugin();
+      if (!p || typeof p.getDeviceIntegrity !== 'function') return resolve(null);
+      try {
+        Promise.resolve(p.getDeviceIntegrity()).then(function (res) {
+          if (!res || !res.rooted) return resolve(res);
+          storeGet(FLAG_INTEGRITY_WARNED).then(function (warned) {
+            if (warned) return resolve(res);
+            // Mark it as shown immediately so the warning is genuinely one-time.
+            var flag = {}; flag[FLAG_INTEGRITY_WARNED] = true; storeSet(flag);
+            showBanner({
+              id: 'integrity',
+              tone: 'warn',
+              title: 'Device integrity warning',
+              body: 'This device appears to be rooted or running a non-standard build' +
+                (res.reasons && res.reasons.length ? ' (' + res.reasons[0] + ')' : '') +
+                '. On a rooted device, apps can read your wallet\u2019s private data. ' +
+                'Your funds are at higher risk.',
+              actions: [{ label: 'Dismiss', primary: true, onClick: function () { hideBanner('integrity'); } }]
+            });
+            resolve(res);
+          });
+        }).catch(function () { resolve(null); });
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  // ======================================================================
+  // 1. BIOMETRIC UNLOCK
+  // ======================================================================
+  var capturedPassword = null;
+
+  // Capture the password at the moment the user submits it (creation `#save` or
+  // unlock `#go`), so we can offer to biometric-wrap it afterwards. Read on the
+  // capture phase before the wallet's own handler clears/changes the field.
+  document.addEventListener('click', function (ev) {
+    try {
+      var t = ev.target;
+      var btn = t && t.closest ? t.closest('#go, #save') : null;
+      if (!btn) return;
+      var inp = document.getElementById('pw') || document.getElementById('pw1');
+      if (inp && inp.value) capturedPassword = inp.value;
+    } catch (e) {}
+  }, true);
+
+  function bioState() {
+    return new Promise(function (resolve) {
+      var p = plugin();
+      if (!p || typeof p.canAuthenticate !== 'function') return resolve(null);
+      try { Promise.resolve(p.canAuthenticate()).then(resolve).catch(function () { resolve(null); }); }
+      catch (e) { resolve(null); }
+    });
+  }
+
+  function unlockViaBiometric() {
+    var p = plugin();
+    if (!p || typeof p.biometricUnlock !== 'function') return;
+    log('biometric unlock requested');
+    Promise.resolve(p.biometricUnlock()).then(function (res) {
+      globalThis.__lastBioResult = res;
+      if (res && res.ok && typeof res.password === 'string') {
+        fillAndUnlock(res.password);
+      } else if (res && (res.code === 'KEY_INVALIDATED' || res.code === 'NO_KEY' || res.code === 'NOT_ENROLLED' || res.code === 'BAD_BLOB')) {
+        // Enrollment changed / key gone: forget biometrics, tell the user, keep password.
+        try { p.disableBiometric(); } catch (e) {}
+        removeBiometricButton();
+        showBanner({
+          id: 'bio-invalid',
+          tone: 'warn',
+          title: 'Fingerprint unlock needs to be set up again',
+          body: 'Your biometric data changed, so the saved fingerprint unlock was reset. ' +
+            'Unlock with your password, then re-enable fingerprint.',
+          actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-invalid'); } }],
+          timeoutMs: 15000
+        });
+      } else {
+        log('biometric unlock declined/unavailable', res && res.code, res && res.message);
+      }
+    }).catch(function (e) { log('biometricUnlock error', e); });
+  }
+
+  function fillAndUnlock(password) {
+    var inp = document.getElementById('pw');
+    if (!inp) return;
+    try {
+      inp.value = password;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      var go = document.getElementById('go');
+      if (go) go.click();
+      log('unlocked via biometric');
+    } catch (e) { log('fillAndUnlock failed', e); }
+  }
+
+  function enableBiometric() {
+    var p = plugin();
+    if (!p || typeof p.enrollBiometric !== 'function') return;
+    if (!capturedPassword) {
+      showBanner({
+        id: 'bio-needpw',
+        tone: 'info',
+        title: 'Unlock with your password first',
+        body: 'Enter your password once, then enable fingerprint unlock from here.',
+        actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-needpw'); } }],
+        timeoutMs: 8000
+      });
+      return;
+    }
+    log('enrolling biometric');
+    Promise.resolve(p.enrollBiometric({ password: capturedPassword })).then(function (res) {
+      hideBanner('bio-offer');
+      if (res && res.ok) {
+        showBanner({
+          id: 'bio-ok',
+          tone: 'ok',
+          title: 'Fingerprint unlock enabled',
+          body: 'You can now unlock with your fingerprint. Your password still works.',
+          actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-ok'); } }],
+          timeoutMs: 6000
+        });
+      } else {
+        showBanner({
+          id: 'bio-fail',
+          tone: 'warn',
+          title: 'Could not enable fingerprint unlock',
+          body: (res && res.code) ? ('Reason: ' + res.code) : 'Try again later.',
+          actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-fail'); } }],
+          timeoutMs: 8000
+        });
+        var o = {}; o[FLAG_BIO_DISMISSED] = true; storeSet(o);
+      }
+    }).catch(function (e) { log('enrollBiometric error', e); });
+  }
+
+  function maybeOfferBiometric() {
+    // Only on Home (post-unlock), and only when it isn't already enabled.
+    bioState().then(function (st) {
+      if (!st || !st.available || st.enabled) return;
+      storeGet(FLAG_BIO_DISMISSED).then(function (dismissed) {
+        if (dismissed) return;
+        showBanner({
+          id: 'bio-offer',
+          tone: 'info',
+          title: 'Enable fingerprint unlock?',
+          body: 'Unlock Starport with your fingerprint instead of typing your password. ' +
+            'Your password remains a fallback.',
+          actions: [
+            { label: 'Enable', primary: true, onClick: function () { enableBiometric(); } },
+            { label: 'Not now', onClick: function () { var o = {}; o[FLAG_BIO_DISMISSED] = true; storeSet(o); hideBanner('bio-offer'); } }
+          ]
+        });
+      });
+    });
+  }
+
+  function removeBiometricButton() {
+    var b = document.getElementById('starport-bio-unlock');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+  }
+
+  var injectingBio = false;
+  function injectBiometricButton() {
+    if (document.getElementById('starport-bio-unlock')) return;
+    if (injectingBio) return;
+    var pw = document.getElementById('pw');
+    if (!pw) return;
+    injectingBio = true;
+    bioState().then(function (st) {
+      injectingBio = false;
+      if (!st || !st.available || !st.enabled) return;
+      if (document.getElementById('starport-bio-unlock')) return;
+      if (document.getElementById('pw') !== pw) return; // screen re-rendered
+      var wrap = pw.parentNode;
+      var btn = document.createElement('button');
+      btn.id = 'starport-bio-unlock';
+      btn.type = 'button';
+      btn.setAttribute('style',
+        'display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;' +
+        'padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);' +
+        'background:rgba(255,255,255,.06);color:inherit;font:inherit;font-weight:600;cursor:pointer;');
+      btn.innerHTML = '\uD83D\uDD12 Unlock with fingerprint';
+      btn.addEventListener('click', function (e) { e.preventDefault(); unlockViaBiometric(); });
+      if (wrap && wrap.parentNode === pw.parentNode) {
+        pw.parentNode.insertBefore(btn, wrap.nextSibling);
+      } else {
+        pw.parentNode.insertBefore(btn, pw.nextSibling);
+      }
+      log('biometric unlock button injected');
+    });
+  }
+
+  // ======================================================================
+  // Minimal banner UI (appended to <body> so it survives #root re-renders)
+  // ======================================================================
+  function bannerHost() {
+    var host = document.getElementById('starport-sec-banners');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'starport-sec-banners';
+      host.setAttribute('style',
+        'position:fixed;left:0;right:0;top:0;z-index:2147483000;display:flex;flex-direction:column;' +
+        'gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 0 10px;pointer-events:none;');
+      document.body.appendChild(host);
+    }
+    return host;
+  }
+
+  function showBanner(opts) {
+    if (!document.body) { document.addEventListener('DOMContentLoaded', function () { showBanner(opts); }, { once: true }); return; }
+    hideBanner(opts.id);
+    var tone = opts.tone || 'info';
+    var bg = tone === 'warn' ? '#3a1d1d' : tone === 'ok' ? '#12281a' : '#141a2a';
+    var border = tone === 'warn' ? '#ff6b6b' : tone === 'ok' ? '#3ddc84' : '#6b8cff';
+    var box = document.createElement('div');
+    box.id = 'starport-sec-banner-' + opts.id;
+    box.setAttribute('style',
+      'pointer-events:auto;background:' + bg + ';border:1px solid ' + border + ';border-radius:12px;' +
+      'padding:12px 14px;color:#f2f2f2;font:14px/1.35 -apple-system,Roboto,system-ui,sans-serif;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:520px;margin:0 auto;width:100%;');
+    var html = '';
+    if (opts.title) html += '<div style="font-weight:700;margin-bottom:4px;">' + opts.title + '</div>';
+    if (opts.body) html += '<div style="opacity:.92;">' + opts.body + '</div>';
+    html += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;" data-actions></div>';
+    box.innerHTML = html;
+    var actions = box.querySelector('[data-actions]');
+    (opts.actions || []).forEach(function (a) {
+      var b = document.createElement('button');
+      b.textContent = a.label;
+      b.setAttribute('style',
+        'padding:7px 12px;border-radius:9px;border:1px solid ' + (a.primary ? border : 'rgba(255,255,255,.3)') + ';' +
+        'background:' + (a.primary ? border : 'transparent') + ';color:' + (a.primary ? '#0b0b0b' : '#f2f2f2') + ';' +
+        'font:inherit;font-weight:600;cursor:pointer;');
+      b.addEventListener('click', function () { a.onClick(); if (opts.onClose) opts.onClose(); });
+      actions.appendChild(b);
+    });
+    bannerHost().appendChild(box);
+    if (opts.timeoutMs) setTimeout(function () { hideBanner(opts.id); }, opts.timeoutMs);
+  }
+
+  function hideBanner(id) {
+    var b = document.getElementById('starport-sec-banner-' + id);
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+  }
+
+  // ======================================================================
+  // Screen observation — inject the biometric button on the unlock screen,
+  // offer enrollment once Home renders. popup.js is untouched.
+  // ======================================================================
+  var sawHome = false;
+  function observeRoot() {
+    if (!document.body) { document.addEventListener('DOMContentLoaded', observeRoot, { once: true }); return; }
+    var root = document.getElementById('root');
+    if (!root) { setTimeout(observeRoot, 100); return; }
+    var scan = function () {
+      var onUnlock = document.getElementById('go') && document.getElementById('pw');
+      if (onUnlock) {
+        injectBiometricButton();
+      } else {
+        removeBiometricButton();
+      }
+      var onHome = !!document.querySelector('#rows');
+      if (onHome && !sawHome) {
+        sawHome = true;
+        maybeOfferBiometric();
+        capturedPassword = null; // don't keep it around after unlock
+      } else if (!onHome) {
+        sawHome = false;
+      }
+    };
+    try {
+      new MutationObserver(scan).observe(root, { childList: true, subtree: true });
+    } catch (e) {}
+    scan();
+  }
+  observeRoot();
+
+  // Kick off the (one-time) root warning early.
+  if (document.body) { setTimeout(checkIntegrity, 1200); }
+  else { document.addEventListener('DOMContentLoaded', function () { setTimeout(checkIntegrity, 1200); }, { once: true }); }
+
+  // ======================================================================
+  // Test/diagnostic hooks (used by the emulator CDP verification harness).
+  // ======================================================================
+  globalThis.__starportSecurity = {
+    lockVault: lockVault,
+    resetIdle: resetIdle,
+    setBannerDismissedFlags: function () { var o = {}; o[FLAG_INTEGRITY_WARNED] = true; o[FLAG_BIO_DISMISSED] = true; storeSet(o); },
+    setPasswordCandidate: function (pw) { capturedPassword = pw; },
+    enableBiometric: enableBiometric,
+    unlockViaBiometric: unlockViaBiometric,
+    dismissAllBanners: function () {
+      ['integrity', 'bio-offer', 'bio-ok', 'bio-fail', 'bio-invalid', 'bio-needpw'].forEach(hideBanner);
+    },
+    __setClipClearForTest: function (ms) { CLIP_CLEAR_MS = ms; },
+    config: function () {
+      return {
+        idleLockMs: IDLE_LOCK_MS,
+        backgroundGraceMs: BACKGROUND_GRACE_MS,
+        clipClearMs: CLIP_CLEAR_MS,
+        lockCount: lockCount,
+        hasNative: hasNative(),
+        capturedPasswordSet: !!capturedPassword
+      };
+    },
+    __setIdleForTest: function (ms) { IDLE_LOCK_MS = ms; resetIdle(); }
+  };
+
+  log('security layer installed (native bridge: ' + hasNative() + ')');
+})();

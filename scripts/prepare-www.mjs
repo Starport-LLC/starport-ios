@@ -29,8 +29,9 @@ cpSync(DIST, WWW, { recursive: true });
 
 const manifest = JSON.parse(readFileSync(path.join(DIST, 'manifest.json'), 'utf8'));
 
-// --- 2. mobile-only assets: shim + overrides --------------------------------
+// --- 2. mobile-only assets: shim + security layer + overrides ---------------
 cpSync(path.join(here, 'shim.js'), path.join(WWW, 'starport-mobile-shim.js'));
+cpSync(path.join(here, 'security.js'), path.join(WWW, 'starport-mobile-security.js'));
 
 const mobileCss = `/* Starport mobile overrides (added by prepare-www.mjs) */
 html, body { width: 100% !important; max-width: 100% !important; }
@@ -59,13 +60,13 @@ html = html.replace('</head>', '<link rel="stylesheet" href="mobile.css" /></hea
 const manifestScript = `<script>window.__STARPORT_MANIFEST__ = ${JSON.stringify(manifest)};</script>`;
 html = html.replace(
   '<script src="popup.js"></script>',
-  `${manifestScript}\n  <script src="starport-mobile-shim.js"></script>\n  <script src="popup.js"></script>`,
+  `${manifestScript}\n  <script src="starport-mobile-shim.js"></script>\n  <script src="starport-mobile-security.js"></script>\n  <script src="popup.js"></script>`,
 );
 
 writeFileSync(path.join(WWW, 'index.html'), html);
 
 // --- 4. sanity: the pieces we depend on are present -------------------------
-const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'starport-mobile-shim.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
+const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
 const missing = required.filter((f) => !existsSync(path.join(WWW, f)));
 if (missing.length) {
   console.error('prepare-www: missing required files:', missing.join(', '));

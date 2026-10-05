@@ -18,16 +18,31 @@ Ordered by what matters before this stops being a "milestone" and becomes a wall
    is **deprecated upstream**; a future pass should replace the wrapping step with a
    direct `KeyGenParameterSpec` AES-GCM key + per-value AEAD, or a maintained alternative.
 
+## ✅ Done — Milestone 3 mobile controls (see [SECURITY-MOBILE-CONTROLS.md](./SECURITY-MOBILE-CONTROLS.md))
+
+1. **Biometric unlock** — **DONE (Milestone 3).** `androidx.biometric` + `BiometricPrompt`,
+   the vault password wrapped under a Keystore key that requires `BIOMETRIC_STRONG`
+   per use, with a **password fallback that always works** and graceful handling of a
+   key invalidated by an enrolment / lock-state change (never locks the user out).
+   `SecureVault.canAuthenticate/authenticate/enrollBiometric/biometricUnlock/disableBiometric`
+   + JS wiring in `scripts/security.js`. Verified on an Android 14 emulator.
+
+2. **FLAG_SECURE** — **DONE.** Set unconditionally in `MainActivity` (blocks
+   screenshots + screen recording + recents thumbnail).
+
+3. **Auto-lock** — **DONE.** 5-min idle + lock-on-background (1 s grace) via native
+   lifecycle events → `chrome.storage.session` clear (the wallet's own lock path).
+
+4. **Clipboard auto-clear** — **DONE.** `clearClipboardAfter` (native) armed from a
+   patched `navigator.clipboard.writeText`; also fixes the wallet's copy buttons on
+   Android (async Clipboard API is blocked in the WebView → execCommand fallback).
+
+5. **Root / emulator warning** — **DONE.** `getDeviceIntegrity` → one-time, dismissible,
+   non-blocking warning banner.
+
 ## 🔴 Before real funds
 
-1. **Biometric unlock.** Wire `androidx.biometric` + `BiometricPrompt`, and (optionally)
-   gate the Keystore key with `setUserAuthenticationRequired(true)` so a fingerprint/face
-   is required before the vault key is usable, with a device-credential/password fallback.
-   Design + exact steps are in
-   [SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md#follow-up-not-implemented-biometric-unlock).
-   Deliberately deferred: it cannot be verified on this host and a bug could lock users out.
-
-2. **Cleartext / network hygiene.** `allowBackup`/`dataExtractionRules` are **done** (item 0).
+1. **Cleartext / network hygiene.** `allowBackup`/`dataExtractionRules` are **done** (item 0).
    Still to do: add a `network_security_config` if any RPC is `http:` (WebView currently
    allows mixed content per `capacitor.config.json`).
 

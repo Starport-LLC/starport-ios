@@ -1,0 +1,167 @@
+[
+  {
+    "name": "chrome.* shim installed",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "security layer installed",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "native SecureVault plugin present",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "security config has native bridge",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "clipboard patch installed",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "root/debuggable build detected on this emulator",
+    "pass": true,
+    "extra": "build type is userdebug"
+  },
+  {
+    "name": "one-time root warning banner surfaced",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "app window flag list includes SECURE",
+    "pass": true,
+    "extra": "KEEP_SCREEN_ON LAYOUT_IN_SCREEN SECURE LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED"
+  },
+  {
+    "name": "adb screencap of the app is black/blank (FLAG_SECURE active)",
+    "pass": true,
+    "extra": "black=1 mean=0 1080x2400"
+  },
+  {
+    "name": "control: Settings (non-secure) screencap is NOT blank",
+    "pass": true,
+    "extra": "black=0"
+  },
+  {
+    "name": "mnemonic shown",
+    "pass": true,
+    "extra": "24 words"
+  },
+  {
+    "name": "create → Home",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "Home rendered",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "secure vault file exists",
+    "pass": true,
+    "extra": "AwOriginVisitLoggerPrefs.xml CapWebViewSettings.xml CapacitorStorage.xml WebViewChromiumPrefs.xml starport_secure_vault.xml"
+  },
+  {
+    "name": "vault file holds no plaintext mnemonic",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "starport_vault absent from plain Preferences",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "bio wrapped secret (if present) has no raw password",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "fingerprint hardware enrolled + available (BIOMETRIC_STRONG)",
+    "pass": true,
+    "extra": "SUCCESS"
+  },
+  {
+    "name": "biometric not yet enabled",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "biometric enrollment succeeded (prompt + fingerprint)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "biometric now enabled",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "lock → unlock screen shown",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "“Unlock with fingerprint” button injected on unlock screen",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "biometric canceled → still on unlock screen (password fallback intact)",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "biometric unlock → Home",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "password fallback unlock → Home",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "background > grace → unlock screen on return",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "idle timeout → vault locked",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "Receive screen with a real copy button",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "wallet copy succeeded (async API blocked → execCommand fallback)",
+    "pass": true,
+    "extra": "status=\"Address copied\""
+  },
+  {
+    "name": "native clipboard-cleared event fired",
+    "pass": true,
+    "extra": "[{\"matched\":true,\"cleared\":true}]"
+  },
+  {
+    "name": "clipboard still held the copied value at clear time (matched)",
+    "pass": true,
+    "extra": "[{\"matched\":true,\"cleared\":true}]"
+  },
+  {
+    "name": "clipboard was actually cleared",
+    "pass": true,
+    "extra": "[{\"matched\":true,\"cleared\":true}]"
+  }
+]

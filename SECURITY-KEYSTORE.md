@@ -1,7 +1,13 @@
 # SECURITY — Android Keystore at-rest encryption for the wallet vault
 
-**Status:** implemented and build-verified (debug APK). **Not yet verified on a
-physical device / emulator** — see *Honest verification status* below.
+**Status:** implemented; **verified on-device on an Android 14 emulator** — see
+[emulator-evidence/KEYSTORE-VERIFICATION.md](./emulator-evidence/KEYSTORE-VERIFICATION.md)
+(ciphertext-only vault, restart+unlock, negative control). *Honest verification
+status* below is kept for historical context.
+
+> **Milestone 3** adds the biometric / FLAG_SECURE / auto-lock / clipboard / root-warning
+> controls on top of this store — see
+> [SECURITY-MOBILE-CONTROLS.md](./SECURITY-MOBILE-CONTROLS.md).
 
 ---
 
@@ -192,10 +198,14 @@ Also verify the *key* is hardware-bound: on a device with a TEE/StrongBox,
 should show the alias `__androidx_security_master_key__`. Absent a TEE, the key is
 software-backed within the Keystore — still not recoverable from `shared_prefs`.
 
-## Follow-up (NOT implemented): biometric unlock
+## Follow-up (NOW IMPLEMENTED — Milestone 3): biometric unlock
 
-Deliberately **not** shipped in this pass, because it cannot be verified here and
-a mistake could lock users out of their own vault. Planned design:
+This was deferred in Milestone 2; it is now **implemented and verified** — see
+[SECURITY-MOBILE-CONTROLS.md](./SECURITY-MOBILE-CONTROLS.md#1-biometric-unlock-fingerprint--face)
+for the shipped design (BIOMETRIC_STRONG key, password fallback, key-invalidation
+handling). The original plan is kept below for reference.
+
+Original planned design:
 
 1. Add `androidx.biometric:biometric:1.1.0`.
 2. Add a `SecureVault.authenticate()` method using `BiometricPrompt`

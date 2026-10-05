@@ -76,6 +76,24 @@ creating a wallet (address derivation across chains requires WalletCore).
   design — see `src/session.ts`), so the wallet is fully usable without it.
 - **WalletConnect** — not attempted (per milestone scope).
 
+## 4b. Mobile security layer (Milestone 3)
+
+`scripts/security.js` (built to `starport-mobile-security.js`, loaded after the shim
+and before `popup.js`) adds the device security controls without touching
+`popup.js`: biometric unlock, FLAG_SECURE (native, in `MainActivity`), idle +
+background auto-lock, clipboard auto-clear, and a one-time root warning. It talks to
+the native `SecureVault` plugin (`canAuthenticate`, `enrollBiometric`,
+`biometricUnlock`, `clearClipboardAfter`, `getDeviceIntegrity`, plus
+`appBackground`/`appForeground` listeners). The lock is applied by clearing
+`chrome.storage.session['starport_session']` — the same signal the wallet already
+uses for its own `#lock` button, so its own unlock screen returns. Full detail:
+[SECURITY-MOBILE-CONTROLS.md](./SECURITY-MOBILE-CONTROLS.md).
+
+> On-device note: the Android WebView **blocks the async Clipboard API**
+> (`navigator.clipboard.writeText` → `NotAllowedError`); `security.js` falls back to
+> `document.execCommand('copy')`, which both makes the wallet's copy buttons work and
+> arms the clipboard auto-clear.
+
 ## 5. Files NOT needed at runtime but copied for fidelity
 
 `background.js`, `content.js`, `inpage.js`, `approval.js`, `zcash-page.js`,

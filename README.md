@@ -3,10 +3,13 @@
 Capacitor shell that wraps the existing **Starport** Chrome MV3 self-custody
 wallet (`../starport-extension`) into a native Android app.
 
-**Milestone 2 (this build): + Android Keystore encryption-at-rest for the vault.**
+**Milestone 3 (this build): + mobile security controls — biometric unlock,
+FLAG_SECURE, auto-lock, clipboard auto-clear, root warning — all verified on an
+Android 14 emulator.** (Milestone 2 added Android Keystore encryption-at-rest.)
 
 - Built APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **~98 MiB**
-- `sha256: f4e37c2c3b5c3f5bc99aa01aca89cee83527fcb8795901601791052560590d6a`
+- `sha256: b329a34b5f7acad453037b130285d087e64b2b50e501179336dcd8c03a5feffa`
+- On-device evidence: **[emulator-evidence/m3/VERIFICATION.md](./emulator-evidence/m3/VERIFICATION.md)**
 - Web layer: the extension's built `dist/` copied verbatim into `www/` (the same
   `popup.js`, `wallet-core.wasm`, `cardano_serialization_lib_bg.wasm`,
   `zcash-engine/`, icons, assets) plus a `chrome.*` shim and a mobile `index.html`.
@@ -19,9 +22,12 @@ wallet (`../starport-extension`) into a native Android app.
 
 > ⚠️ **Disposable test wallets only.** This is a development milestone. Do not
 > put real funds in it. Keys are password-encrypted (PBKDF2-600k + AES-GCM) **and**
-> wrapped at rest by the Android Keystore, and `allowBackup` is off — but the
-> device-level Keystore path has **not yet been exercised on real hardware**
-> (no emulator on the build host). Verify on a device before trusting it.
+> wrapped at rest by the Android Keystore, `allowBackup` is off, and the mobile
+> security controls are in place. The native paths (Keystore, BiometricPrompt,
+> FLAG_SECURE, lifecycle, clipboard) have been **exercised on an Android 14
+> emulator** ([m3 verification](./emulator-evidence/m3/VERIFICATION.md)); real
+> hardware still differs (virtual sensor, emulated TEE). Verify on a device before
+> trusting it.
 
 ---
 
@@ -56,8 +62,9 @@ The extension source is **never modified**; `www/` is assembled by copy.
 starport-mobile/
 ├── capacitor.config.json     # appId/appName/webDir + android config
 ├── scripts/
-│   ├── prepare-www.mjs        # dist/ -> www/ + inject shim + index.html
-│   └── shim.js                # the chrome.* -> Capacitor compatibility layer
+│   ├── prepare-www.mjs        # dist/ -> www/ + inject shim + security + index.html
+│   ├── shim.js                # the chrome.* -> Capacitor compatibility layer
+│   └── security.js            # biometric / auto-lock / clipboard / root-warn layer
 ├── www/                       # assembled web layer (generated; = extension dist + shim)
 ├── android/                   # Capacitor Android project (gradle)
 │   └── app/src/main/java/io/starport/mobile/
@@ -65,7 +72,11 @@ starport-mobile/
 │       └── SecureVaultPlugin.java     # EncryptedSharedPreferences (Keystore) bridge
 ├── test/
 │   ├── smoke.mjs              # end-to-end wallet flow in Chromium (create/import/persist/unlock/migrate)
-│   └── shots.mjs              # screenshot evidence generator
+│   ├── shots.mjs              # screenshot evidence generator
+│   ├── cdp.mjs                # raw CDP client for the Android WebView
+│   ├── emulator-verify.mjs    # on-device verification of all 5 security controls
+│   └── biometric-invalidation.mjs  # biometric key-invalidation / key-loss safety
+├── emulator-evidence/m3/      # on-device screenshots + VERIFICATION.md + RESULTS.json
 └── evidence-0*.png            # onboarding / mnemonic / verify / home screenshots
 ```
 
@@ -86,12 +97,16 @@ Node-backed mock of `@capacitor/preferences`, all network blocked):
 | **Import** existing mnemonic → Home | ✅ |
 | Console | 0 non-network errors (network errors are the deliberately-blocked RPC calls) |
 
-> The JS routing is covered by the harness; the **native Keystore path itself is
-> not** (no emulator on the build host). Manual on-device steps are in
-> [SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md#manual-on-device-test-steps).
+On-device (Android 14 emulator, via CDP — `node test/emulator-verify.mjs`): create/
+import/unlock pass, the Keystore vault is ciphertext-only, and all five Milestone-3
+security controls behave as specified. See
+[emulator-evidence/m3/VERIFICATION.md](./emulator-evidence/m3/VERIFICATION.md) and
+[SECURITY-MOBILE-CONTROLS.md](./SECURITY-MOBILE-CONTROLS.md).
 
 ## Documentation
 
 - **[ADAPTATIONS.md](./ADAPTATIONS.md)** — exactly what was shimmed/stubbed and why.
 - **[SECURITY-KEYSTORE.md](./SECURITY-KEYSTORE.md)** — the Keystore/at-rest encryption layer, its exact scheme, and on-device verification steps.
+- **[SECURITY-MOBILE-CONTROLS.md](./SECURITY-MOBILE-CONTROLS.md)** — biometric unlock (safety design), FLAG_SECURE, auto-lock, clipboard auto-clear, root warning.
+- **[emulator-evidence/m3/VERIFICATION.md](./emulator-evidence/m3/VERIFICATION.md)** — on-device verification results + screenshots.
 - **[FOLLOW-UPS.md](./FOLLOW-UPS.md)** — what's left before this is a real wallet.
