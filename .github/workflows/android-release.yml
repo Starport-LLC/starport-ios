@@ -1,0 +1,47 @@
+# Android release bundle. Signs with the release keystore from CI secrets —
+# the keystore itself never enters the repo (see SECURITY-RELEASE-SIGNING.md).
+#
+# Required secrets:
+#   STARPORT_KEYSTORE_B64   base64 of starport-release.keystore
+#   STARPORT_KEYSTORE_PROPS base64 of keystore.properties
+name: android-release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: 'temurin', java-version: '21' }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+
+      - name: Install JS deps
+        run: npm ci
+
+      - name: Sync web assets
+        run: npm run sync
+
+      - name: Restore signing material
+        env:
+          KEYSTORE_B64: ${{ secrets.STARPORT_KEYSTORE_B64 }}
+          PROPS_B64: ${{ secrets.STARPORT_KEYSTORE_PROPS }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > android/app/starport-release.keystore
+          echo "$PROPS_B64" | base64 -d > android/keystore.properties
+
+      - name: Build release bundle
+        run: cd android && ./gradlew bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starport-aab
+          path: android/app/build/outputs/bundle/release/*.aab

@@ -1,0 +1,75 @@
+# iOS build + TestFlight upload — runs on a rented macOS runner, so no Mac is
+# needed locally. The ios/ platform is generated here because Capacitor's
+# `cap add ios` needs Xcode, which only exists on this runner.
+#
+# Required repository secrets:
+#   APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8   (App Store Connect API key)
+#   MATCH_GIT_URL, MATCH_PASSWORD                          (fastlane match cert repo)
+#   APPLE_TEAM_ID
+name: ios-testflight
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+
+      - name: Install JS deps
+        run: npm ci
+
+      - name: Build web assets
+        run: npm run prepare:www
+
+      - name: Add iOS platform (first run only)
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+
+      - name: Install CocoaPods
+        run: |
+          sudo gem install cocoapods --no-document
+          cd ios/App && pod install
+
+      - name: Install signing assets
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+        run: |
+          gem install fastlane --no-document
+          cd ios/App && fastlane match appstore --readonly
+
+      - name: Archive and export IPA
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Release -archivePath build/App.xcarchive \
+            -destination 'generic/platform=iOS' \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            archive
+
+      - name: Upload to TestFlight
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s' "$APPSTORE_KEY_P8" > ~/private_keys/AuthKey.p8
+          cd ios/App
+          xcodebuild -exportArchive -archivePath build/App.xcarchive \
+            -exportPath build/export -exportOptionsPlist ExportOptions.plist \
+            -allowProvisioningUpdates
+          xcrun altool --upload-app -f build/export/App.ipa -t ios \
+            --apiKey "$APPSTORE_KEY_ID" --apiIssuer "$APPSTORE_ISSUER_ID"
