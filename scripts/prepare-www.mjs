@@ -7,9 +7,10 @@
  * script only COPIES it (never modifies the extension source) and adds the
  * mobile bootstrap files.
  */
-import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, copyFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const here = import.meta.dirname;
 const root = path.resolve(here, '..');
@@ -80,8 +81,11 @@ html = html.replace(
 // walletconnect.js is the WalletConnect v2 wallet-side module (bundled below).
 html = html.replace(
   '</body>',
-  `  <script src="background.js"></script>\n  <script src="starport-mobile-walletconnect.js"></script>\n</body>`,
+  `  <script src="background.js"></script>\n  <script src="starport-mobile-walletconnect.js"></script>\n  <script src="dapp-browser.js"></script>\n</body>`,
 );
+
+// in-app dApp browser: page shim + wallet-side router (see docs/BROWSER-SPEC.md)
+copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'dapp', 'dapp-browser.js'), path.join(WWW, 'dapp-browser.js'));
 
 writeFileSync(path.join(WWW, 'index.html'), html);
 
@@ -110,7 +114,7 @@ execFileSync(ESBUILD, [
 ], { stdio: 'inherit' });
 
 // --- 4. sanity: the pieces we depend on are present -------------------------
-const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'background.js', 'approval.html', 'approval.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'starport-mobile-walletconnect.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
+const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'background.js', 'approval.html', 'approval.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'starport-mobile-walletconnect.js', 'dapp-browser.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
 const missing = required.filter((f) => !existsSync(path.join(WWW, f)));
 if (missing.length) {
   console.error('prepare-www: missing required files:', missing.join(', '));

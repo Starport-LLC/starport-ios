@@ -21750,9 +21750,15 @@ ${e2.length}`, n4 = new TextEncoder().encode(t + e2);
   function mountUI() {
     const style = document.createElement("style");
     style.textContent = `
-  #starport-wc-fab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:2147483000;
-    background:#3D5AFE;color:#fff;border:none;border-radius:999px;padding:12px 16px;font:600 13px system-ui;
-    box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer}
+  /* It sat over the wallet's own content and read as a permanent advert.
+     Compact, translucent, and it fades when the keyboard or a sheet is open. */
+  /* Moved off the bottom edge: it was crowding the app's own menu bar.
+     It now sits just under the header, right-aligned, out of the thumb path. */
+  #starport-wc-fab{position:fixed;right:10px;top:calc(54px + env(safe-area-inset-top));z-index:2147483000;
+    background:rgba(61,90,254,.88);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:999px;
+    padding:8px 12px;font:600 11.5px system-ui;letter-spacing:.02em;opacity:.72;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;transition:opacity .2s}
+  #starport-wc-fab:active{opacity:1;transform:scale(.97)}
   #starport-wc-sheet{position:fixed;inset:0;z-index:2147483001;background:#0B1026;color:#E8EAF6;
     display:flex;flex-direction:column;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
   #starport-wc-sheet h2{font:700 18px system-ui;margin:0 0 4px}
@@ -21771,8 +21777,9 @@ ${e2.length}`, n4 = new TextEncoder().encode(t + e2);
   .swc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#66BB6A;margin-right:6px}`;
     document.head.appendChild(style);
     const fab = document.createElement("button");
+    if (window.__STARPORT_WC_FAB !== true) return;
     fab.id = "starport-wc-fab";
-    fab.textContent = "\u{1F517} Connect dApp";
+    fab.textContent = "\u{1F517} Connect";
     fab.onclick = () => openSheet();
     document.body.appendChild(fab);
     new MutationObserver(() => {

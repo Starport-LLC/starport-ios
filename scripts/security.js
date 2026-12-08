@@ -33,7 +33,32 @@
 
   // ---------------------------------------------------------------- config
   var SKEY = 'starport_session';             // wallet's chrome.storage.session key
-  var IDLE_LOCK_MS = 5 * 60 * 1000;          // 5 minutes of inactivity
+  // The user's Auto-lock setting (Settings → Auto-lock, stored as
+  // starport_lock_minutes) governs this. It used to be a hardcoded 5 minutes,
+  // so a wallet set to 15 still locked itself after five. Default stays 15.
+  var IDLE_LOCK_MS = 15 * 60 * 1000;
+  function refreshIdleLock() {
+    try {
+      var s = storage();
+      if (s && s.local && s.local.get) {
+        s.local.get('starport_lock_minutes', function (r) {
+          var m = r && r['starport_lock_minutes'];
+          if (typeof m === 'number' && m >= 1 && m <= 60) {
+            IDLE_LOCK_MS = m * 60 * 1000;
+            refreshIdleLock();
+  resetIdle();
+  // Re-read when the user changes Auto-lock in Settings.
+  try {
+    var ch = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged);
+    if (ch) ch.addListener(function (changes, area) {
+      if (area === 'local' && changes && changes['starport_lock_minutes']) refreshIdleLock();
+    });
+  } catch (e) {}
+          }
+        });
+      }
+    } catch (e) {}
+  }
   var BACKGROUND_GRACE_MS = 1000;            // grace after backgrounding before lock
   var CLIP_CLEAR_MS = 45000;                 // wipe clipboard ~45s after a copy
   var FLAG_INTEGRITY_WARNED = 'starport_integrity_warned';
@@ -119,11 +144,16 @@
     log('app backgrounded');
   });
   addNativeListener('appForeground', function (data) {
-    var away = (data && typeof data.backgroundedMs === 'number') ? data.backgroundedMs : Infinity;
-    if (away >= BACKGROUND_GRACE_MS) {
-      lockVault('background');
+    // Locking the moment you switch apps ignored the Auto-lock setting: a user
+    // who chose 60 minutes was being locked after one second in the background.
+    // Now the background only counts as idle time — you are locked if the total
+    // time away exceeds the configured idle window, nothing shorter.
+    var away = (data && typeof data.backgroundedMs === 'number') ? data.backgroundedMs : 0;
+    var idleFor = Math.max(away, Date.now() - lastActivity);
+    if (idleFor >= IDLE_LOCK_MS) {
+      lockVault('idle (background)');
     } else {
-      log('foregrounded within grace (' + away + 'ms) — no lock');
+      log('foregrounded after ' + Math.round(idleFor / 1000) + 's of a ' + Math.round(IDLE_LOCK_MS / 60000) + '-minute window — no lock');
     }
     resetIdle();
   });

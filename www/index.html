@@ -185,16 +185,114 @@
     .jtmfrac { font-size: 10px; color: #8C9EFF; font-weight: 400; }
     .jtmline { font-size: 11px; color: #E8EAF6; margin-top: 3px; }
     .jtmhap { font-size: 10px; color: #8C9EFF; }
+    /* NFT viewer + Firewall */
+    .nftcard { display: flex; gap: 10px; align-items: center; padding: 8px 10px;
+               background: #141B3C; border-radius: 10px; margin: 6px 0;
+               cursor: pointer; min-height: 60px; box-sizing: border-box; }
+    .nftcard:hover { background: #1A2350; }
+    .nftcard:focus-visible { outline: 2px solid #3D5AFE; outline-offset: 1px; }
+    .nftmedia { display: block; width: 100%; max-height: 340px; object-fit: contain;
+                background: #0B1026; border-radius: 10px; margin: 8px 0; }
+    .nftaudio { width: 100%; margin: 8px 0; }
+    .nftframe { display: block; width: 100%; height: 300px; border: 1px solid #2A3160;
+                border-radius: 10px; background: #0B1026; margin: 8px 0; }
+    .nft-untrusted-banner { width: 100%; box-sizing: border-box; padding: 10px 12px;
+                margin: 8px 0; border: 1px solid #FFB30066; border-radius: 10px;
+                background: #2A2410; color: #FFE08A; font-size: 12px; font-weight: 600;
+                line-height: 1.4; }
+    .nftfirewall { background: #141B3C; border: 1px solid #2A3160; border-radius: 10px;
+                   padding: 10px 12px; margin: 8px 0; }
+    .nftfinding { border-top: 1px solid #1C2450; padding: 6px 0; }
+    .nftfinding:first-of-type { border-top: none; }
+    #nft-view, #nft-skip { min-height: 44px; }
+    /* NFT motion: card badge + focused-card hover preview + player controls + 3D host */
+    .nftthumb { position: relative; width: 52px; height: 52px; flex: none; }
+    .nftthumb img { display: block; }
+    .nftmotion { position: absolute; right: -4px; bottom: -4px; min-width: 16px; height: 16px;
+                 padding: 0 4px; border-radius: 9px; background: #28bfff; color: #04121a;
+                 font-size: 10px; line-height: 16px; text-align: center; font-weight: 800;
+                 box-shadow: 0 0 0 2px #141B3C; }
+    .nftpreview { position: absolute; inset: 0; border-radius: 10px; overflow: hidden;
+                  background: #0B1026; z-index: 2; pointer-events: none; }
+    .nftpreview video, .nftpreview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .nftmotionline { color: #8C9EFF; font-size: 12px; margin: 2px 0 6px;
+                     display: flex; align-items: center; gap: 6px; }
+    .nftmotionline .nftmotion { position: static; box-shadow: none; }
+    .nftctrls { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; flex-wrap: wrap; }
+    .nftctrl { background: #1A2350; color: #E8EAF6; border: 1px solid #2A3160; border-radius: 8px;
+               padding: 10px 14px; min-height: 44px; cursor: pointer; font: inherit; font-weight: 600; }
+    .nftctrl:hover { background: #223066; }
+    .nftctrlnote { font-size: 10px; }
+    .nft3d { width: 100%; min-height: 260px; background: #0B1026; border-radius: 10px;
+             margin: 8px 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .nft3dcanvas { display: block; width: 100%; height: 260px; touch-action: none; cursor: grab; }
+    .nftposter { max-height: 220px; object-fit: contain; }
+    @media (prefers-reduced-motion: reduce) { .nftpreview { display: none; } }
+    /* NFT collections IA — chain selector + collection cards (gold-on-dark) */
+    .nftcollections-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
+    .nftcollections-title { font-size: 14px; font-weight: 700; letter-spacing: .3px; color: #FFE08A; }
+    .nftchains { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+    .nftchain-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 12px;
+      border: 1px solid #E8B84B55; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 650;
+      color: #F5C864; background: linear-gradient(145deg, #221c0e, #151020); box-shadow: inset 0 1px #ffffff0a; }
+    .nftchain-chip:hover:not(:disabled) { border-color: #FFD166; filter: brightness(1.06); }
+    .nftchain-chip.active { border-color: #FFD166; background: linear-gradient(145deg, #3a2f12, #1c1608); color: #FFE08A; box-shadow: 0 0 14px #E8B84B26, inset 0 1px #ffffff10; }
+    .nftchain-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; background: #E8B84B22; color: #FFE08A; }
+    .nftcountline { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 2px 0 10px; }
+    .nftcollections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .nftcollection { display: flex; flex-direction: column; gap: 7px; min-height: 44px; padding: 8px;
+      border: 1px solid #ffffff14; border-radius: 12px; cursor: pointer; font: inherit; text-align: left;
+      color: var(--ink); background: #141B3C; box-shadow: inset 0 1px #ffffff08; }
+    .nftcollection:hover { border-color: #E8B84B66; background: #1A2350; }
+    .nftcollection:focus-visible { outline: 2px solid #FFD166; outline-offset: 2px; }
+    .nftcollection-cover { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; border-radius: 9px; overflow: hidden;
+      background: #0B1026; }
+    .nftcollection-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .nftcollection-letter { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+      font-size: 26px; font-weight: 800; color: #8C9EFF; }
+    .nftcollection-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .nftcollection-meta b { font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nftgridhead { padding: 2px 0 10px; }
+    .nftgridhead .bsym { font-size: 15px; font-weight: 700; }
+    /* owned-items grid: flat 3-col, square art, generous gaps */
+    .nftgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .nfttile { display: flex; flex-direction: column; gap: 5px; cursor: pointer; font: inherit; padding: 0; background: transparent; border: 0;
+      border-radius: 10px; text-align: left; color: var(--ink); min-width: 0; }
+    .nfttile:focus-visible { outline: 2px solid #FFD166; outline-offset: 2px; }
+    .nfttile-art { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; background: #0B1026;
+      display: flex; align-items: center; justify-content: center; }
+    .nfttile-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .nfttile-letter { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 28px; font-weight: 800; color: #8C9EFF; }
+    .nfttile-name { font-size: 11px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+    .nfttile .nftmotion { right: 4px; bottom: 4px; }
+    /* item detail: collection link + attributes grid */
+    .nftcollection-link { display: block; width: 100%; min-height: 44px; margin: 2px 0 6px; padding: 10px 12px;
+      border: 1px solid #E8B84B44; border-radius: 10px; cursor: pointer; font: inherit; font-weight: 650; text-align: left;
+      color: #F5C864; background: linear-gradient(145deg, #221c0e, #151020); }
+    .nftcollection-link:hover { border-color: #FFD166; filter: brightness(1.06); }
+    .nftattrs { margin: 8px 0; }
+    .nftattrs-title { font-size: 13px; font-weight: 700; color: #FFE08A; margin-bottom: 7px; }
+    .nftattrs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .nftattr { background: #141B3C; border: 1px solid #ffffff14; border-radius: 10px; padding: 8px 9px; min-width: 0; }
+    .nftattr-type { font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); margin-bottom: 3px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nftattr-value { font-size: 12px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nftempty { padding: 26px 4px; text-align: center; }
+    .nftempty-title { font-size: 15px; font-weight: 650; color: var(--ink); margin-bottom: 6px; }
+    @media (pointer: coarse) { .nftchain-chip, .nftcollection, .nftcollection-link { min-height: 48px; } }
   </style>
 <link rel="stylesheet" href="orbital.css" /><link rel="stylesheet" href="mobile.css" /></head>
 <body>
+<div id="bootcover" aria-hidden="true"></div>
   <header class="brandbar"><h1><a href="popup.html" aria-label="Starport home"><img class="brand-mark" src="assets/starport-mark.svg" alt="" />STARPORT</a></h1><button id="motion-toggle" class="motion-toggle" aria-pressed="false">Motion on</button></header>
   <div id="update-notice" role="status" hidden></div><div id="root">Loading…</div>
-  <footer class="legal-footer"><a href="mailto:starportwallet@gmail.com">Contact Starport LLC</a><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></footer><script>window.__STARPORT_MANIFEST__ = {"manifest_version":3,"name":"Starport","version":"0.1.0.26","description":"Self-custody wallet for X1, Solana, EVM, Sui, Tron and Bitcoin — with cross-chain Teleporter routing.","action":{"default_popup":"popup.html","default_title":"Starport","default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"}},"background":{"service_worker":"background.js"},"permissions":["storage","alarms","tabs","declarativeNetRequestWithHostAccess","sidePanel"],"host_permissions":["https://api.avax.network/*","https://api.blockchair.com/*","https://api.blockcypher.com/*","https://api.bridge.mainnet.x1.xyz/*","https://api.changenow.io/*","https://api.coingecko.com/*","https://api.koios.rest/*","https://api.mainnet.abs.xyz/*","https://api.mainnet-beta.solana.com/*","https://api.mainnet.solana.com/*","https://api.mycryptoapi.com/*","https://api.trongrid.io/*","https://api.xdex.xyz/*","https://app.hyperliquid.xyz/*","https://app.xdex.xyz/*","https://arb1.arbitrum.io/*","https://arbiscan.io/*","https://arbitrum.blockscout.com/*","https://arbitrum.drpc.org/*","https://arbitrum-one-rpc.publicnode.com/*","https://arweave.net/*","https://avalanche-c-chain-rpc.publicnode.com/*","https://avalanche.drpc.org/*","https://base.blockscout.com/*","https://base.gateway.tenderly.co/*","https://base-rpc.publicnode.com/*","https://basescan.org/*","https://bsc-dataseed1.bnbchain.org/*","https://bsc-dataseed1.defibit.io/*","https://bsc-dataseed2.bnbchain.org/*","https://bsc-dataseed3.bnbchain.org/*","https://bsc-rpc.publicnode.com/*","https://bscscan.com/*","https://cdn.unisat.io/*","https://cloudflare-eth.com/*","https://developer-access-mainnet.base.org/*","https://eth.blockscout.com/*","https://eth.drpc.org/*","https://ethereum-rpc.publicnode.com/*","https://etherscan.io/*","https://evm-rpc.sei-apis.com/*","https://explorer.chain.robinhood.com/*","https://explorer.rhody.io/*","https://explorer.x1.xyz/*","https://faucet.testnet.sui.io/*","https://gateway.liquify.com/*","https://hyperevmscan.io/*","https://ipfs.io/*","https://li.quest/*","https://litecoinspace.org/*","https://mainnet.base.org/*","https://mainnet.era.zksync.io/*","https://mainnet.gateway.tenderly.co/*","https://mainnet.optimism.io/*","https://mainnet.unichain.org/*","https://mempool.space/*","https://open-api.unisat.io/*","https://optimism.blockscout.com/*","https://optimism.drpc.org/*","https://optimism.gateway.tenderly.co/*","https://optimism-rpc.publicnode.com/*","https://optimistic.etherscan.io/*","https://ordinalswallet.com/*","https://polygon.blockscout.com/*","https://polygon-bor-rpc.publicnode.com/*","https://polygon.drpc.org/*","https://polygon.gateway.tenderly.co/*","https://polygonscan.com/*","https://preprod.koios.rest/*","https://pulsechain-rpc.publicnode.com/*","https://rpc.berachain.com/*","https://rpc.blast.io/*","https://rpc.hyperliquid.xyz/*","https://rpc.linea.build/*","https://rpc.mainnet.arc.io/*","https://rpc.mainnet.chain.robinhood.com/*","https://rpc-mainnet.matic.quiknode.pro/*","https://rpc.mainnet.x1.xyz/*","https://rpc.mantle.xyz/*","https://rpc.monad.xyz/*","https://rpc.pulsechain.com/*","https://rpc.scroll.io/*","https://rpc.soniclabs.com/*","https://s1.ripple.com/*","https://scan.pulsechain.com/*","https://solana.drpc.org/*","https://solana-mainnet.rpc.extrnode.com/*","https://solscan.io/*","https://sui-rpc.publicnode.com/*","https://suiscan.xyz/*","https://sui-testnet-rpc.publicnode.com/*","https://token.jup.ag/*","https://tronscan.org/*","https://unisat.io/*","https://worldchain-mainnet.g.alchemy.com/*","https://x1.ninja/*","https://x1teleporter.vercel.app/*","https://xrplcluster.com/*"],"optional_host_permissions":["https://*/*","http://*/*"],"content_security_policy":{"extension_pages":"script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"},"cross_origin_embedder_policy":{"value":"require-corp"},"cross_origin_opener_policy":{"value":"same-origin"},"content_scripts":[{"matches":["http://*/*","https://*/*"],"js":["content.js"],"run_at":"document_start","all_frames":false}],"web_accessible_resources":[{"resources":["inpage.js"],"matches":["http://*/*","https://*/*"]}],"icons":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},"version_name":"0.1.0.26-rc","minimum_chrome_version":"116","side_panel":{"default_path":"popup.html?view=sidepanel"}};</script>
+  <footer class="legal-footer"><a href="mailto:starportwallet@gmail.com">Contact Starport LLC</a><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></footer><script>window.__STARPORT_MANIFEST__ = {"manifest_version":3,"name":"Starport","version":"0.1.0.65","description":"A self-custody crypto wallet. Your keys stay on your device.","action":{"default_popup":"popup.html","default_title":"Starport","default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"}},"background":{"service_worker":"background.js"},"content_scripts":[{"matches":["https://*/*"],"js":["announcer.js"],"run_at":"document_start","all_frames":false,"world":"MAIN"}],"permissions":["storage","alarms","declarativeNetRequestWithHostAccess","sidePanel","scripting","activeTab"],"host_permissions":["https://rpc.mainnet.x1.xyz/*","https://api.bridge.mainnet.x1.xyz/*","https://x1.ninja/*","https://api.xdex.xyz/*","https://app.xdex.xyz/*","https://api.mainnet.solana.com/*","https://solana-rpc.publicnode.com/*","https://mempool.space/*","https://graphql.mainnet.sui.io/*","https://sui-rpc.publicnode.com/*","https://ethereum-rpc.publicnode.com/*","https://cloudflare-eth.com/*","https://mainnet.base.org/*","https://base-rpc.publicnode.com/*","https://bsc-dataseed1.bnbchain.org/*","https://bsc-rpc.publicnode.com/*","https://rpc.hyperliquid.xyz/*","https://api.coingecko.com/*","https://li.quest/*","https://ipfs.io/*","https://arweave.net/*"],"optional_host_permissions":["https://*/*"],"content_security_policy":{"extension_pages":"script-src 'self' 'wasm-unsafe-eval'; object-src 'self'","sandbox":"sandbox allow-scripts; script-src 'self' 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none';"},"sandbox":{"pages":["sandbox.html","plugins/market-widget.html"]},"cross_origin_embedder_policy":{"value":"require-corp"},"cross_origin_opener_policy":{"value":"same-origin"},"icons":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},"minimum_chrome_version":"130","side_panel":{"default_path":"popup.html?view=sidepanel"}};</script>
   <script src="starport-mobile-shim.js"></script>
   <script src="starport-mobile-security.js"></script>
   <script src="popup.js"></script><script src="brandMotion.js"></script><script src="walletCinema.js"></script>
   <script src="background.js"></script>
   <script src="starport-mobile-walletconnect.js"></script>
+  <script src="dapp-browser.js"></script>
 </body>
 </html>

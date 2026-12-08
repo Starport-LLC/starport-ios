@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Starport Sandbox</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #0B1026; color: #E8EAF6;
+      font-family: system-ui, sans-serif; }
+    .ss-msg { padding: 16px; font-size: 12px; color: #8C9EFF; }
+  </style>
+</head>
+<body>
+  <div class="ss-msg">Starport sandbox — waiting for content…</div>
+  <script>
+    /*
+     * public/sandbox.html — the ONLY place untrusted NFT HTML is allowed to run.
+     *
+     * Declared in manifest.json under "sandbox": { "pages": ["sandbox.html"] },
+     * so this page has a UNIQUE, opaque origin: no chrome.* APIs, no access to
+     * extension storage, and no relationship to the popup's origin. The popup
+     * embeds it in an iframe that ALSO carries sandbox="allow-scripts" (never
+     * alongside allow-same-origin), so even if this page is framed elsewhere it
+     * stays null-origin with no popups / top-navigation / forms / modals.
+     *
+     * Message contract (origin-checked):
+     *   parent → frame : { type: "starport-nft-render", token, html }
+     * The render only happens when the message comes from window.parent, from
+     * the exact extension origin passed in ?o=, and carries the token minted by
+     * the popup (passed in ?t=). Anything else is dropped.
+     *
+     * The payload is written with document.write AFTER those checks. It runs in
+     * this null-origin frame only — it can never reach the wallet.
+     */
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var token = params.get("t") || "";
+      var expectedOrigin = params.get("o") || "";
+      var rendered = false;
+
+      function fail(msg) {
+        try { document.body.innerHTML = '<div class="ss-msg"></div>'; } catch (e) {}
+        var el = document.querySelector(".ss-msg");
+        if (el) el.textContent = msg;
+      }
+
+      window.addEventListener("message", function (e) {
+        // 1. only our embedder may talk to us
+        if (e.source !== window.parent) return;
+        // 2. and only from the origin the popup told us to expect
+        if (expectedOrigin && e.origin !== expectedOrigin) return;
+        var d = e.data || {};
+        // 3. and only with the one-shot token minted for this frame
+        if (d.type !== "starport-nft-render") return;
+        if (!token || d.token !== token) return;
+        if (typeof d.html !== "string") return;
+        if (rendered) return;      // one render per frame; caller makes a new frame
+        rendered = true;
+        try {
+          document.open();
+          document.write(d.html);
+          document.close();
+        } catch (err) {
+          fail("This NFT could not be rendered.");
+        }
+      }, false);
+    })();
+  </script>
+</body>
+</html>

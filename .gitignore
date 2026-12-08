@@ -16,6 +16,10 @@ android/app/src/main/assets/capacitor.config.json
 *.log
 .DS_Store
 
+# packaged binaries — never commit
+*.apk
+*.aab
+
 # signing secrets — NEVER commit
 *.keystore
 *.jks

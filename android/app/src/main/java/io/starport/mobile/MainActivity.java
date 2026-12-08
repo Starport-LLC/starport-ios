@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         // Register the Keystore-backed SecureVault plugin BEFORE super.onCreate(),
         // as required by Capacitor so the plugin is present on the bridge it builds.
         registerPlugin(SecureVaultPlugin.class);
+        registerPlugin(DappBrowserPlugin.class);
         super.onCreate(savedInstanceState);
 
         // FLAG_SECURE: block OS screenshots and screen recording for the whole app.
@@ -19,9 +20,13 @@ public class MainActivity extends BridgeActivity {
         // black, screen recorders get a blank surface) and they are also hidden from
         // the recents/overview thumbnail. Enabled unconditionally — never gated
         // behind a setting that defaults to insecure.
-        getWindow().setFlags(
-                WindowManager.LayoutParams.FLAG_SECURE,
-                WindowManager.LayoutParams.FLAG_SECURE);
+        // Builds compiled with -PnoSecure=true skip FLAG_SECURE so a tester can
+        // capture the screen. Production builds always set it.
+        if (!BuildConfig.NO_SECURE) {
+            getWindow().setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     @Override

@@ -123,6 +123,27 @@ public class SecureVaultPlugin extends Plugin {
     // key/value store (unchanged surface, mirrors @capacitor/preferences)
     // =====================================================================
 
+    /**
+     * Screenshot escape hatch for testers and support. Production keeps
+     * FLAG_SECURE; this clears it (or restores it) for the current session so a
+     * tester can capture a screen from a Play-installed build, which cannot be
+     * replaced by a no-secure APK without uninstalling and losing the wallet.
+     */
+    @PluginMethod
+    public void setScreenshotsAllowed(PluginCall call) {
+        Boolean allow = call.getBoolean("allow", false);
+        final boolean on = allow != null && allow;
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            else getActivity().getWindow().setFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                    android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        });
+        com.getcapacitor.JSObject r = new com.getcapacitor.JSObject();
+        r.put("allowed", on);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void get(PluginCall call) {
         String key = call.getString("key");

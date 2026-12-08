@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Market Data Widget</title>
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; min-height: 100%; background: #0a1620; color: #e8eaf6;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .wrap { padding: 14px; max-width: 460px; }
+    h1 { font-size: 14px; letter-spacing: .5px; margin: 0 0 4px; color: #7fe3ff; }
+    .sub { font-size: 11px; color: #8c9eb0; margin: 0 0 14px; line-height: 1.5; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    button { min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid #398cff;
+      background: linear-gradient(135deg,#1255da,#1741af); color: #fff; font-weight: 600; cursor: pointer; }
+    button:hover { filter: brightness(1.08); }
+    pre { background: #071019; border: 1px solid #a5dfff26; border-radius: 10px;
+      padding: 12px; font: 11px/1.6 ui-monospace, monospace; overflow-wrap: anywhere;
+      white-space: pre-wrap; min-height: 60px; color: #c9dce8; }
+    pre.err { color: #f5bd96; border-color: #f5bd9655; }
+    .badge { font-size: 10px; color: #6f8392; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Market Data Widget</h1>
+    <p class="sub">Runs in an isolated iframe. It can only ask the wallet for read-only data
+      over postMessage — it has no extension APIs and no key access.</p>
+    <div class="row">
+      <button id="ask-balances" type="button">Ask for balances</button>
+      <button id="ask-sign" type="button">Ask to sign (should be refused)</button>
+      <button id="ask-unknown" type="button">Unknown message</button>
+    </div>
+    <div class="badge" id="status">idle</div>
+    <pre id="out">—</pre>
+  </div>
+  <script>
+    /*
+     * Reference sandbox plugin. Declared under manifest "sandbox".pages, so this
+     * page runs with an opaque origin and NO chrome.* APIs. It talks to the
+     * wallet ONLY through window.parent.postMessage; the wallet's bridge answers
+     * an allowlist of read-only message types and refuses everything else.
+     */
+    (function () {
+      var out = document.getElementById("out");
+      var status = document.getElementById("status");
+      var seq = 0;
+      var pending = {};
+
+      function show(text, isErr) {
+        out.textContent = text;
+        out.classList.toggle("err", !!isErr);
+      }
+
+      function send(type) {
+        var id = ++seq;
+        pending[id] = type;
+        status.textContent = "sent: " + type;
+        window.parent.postMessage({ type: type, requestId: id }, "*");
+      }
+
+      document.getElementById("ask-balances").onclick = function () {
+        send("starport.plugin.read-balances");
+      };
+      document.getElementById("ask-sign").onclick = function () {
+        send("starport.plugin.sign-transaction");
+      };
+      document.getElementById("ask-unknown").onclick = function () {
+        send("starport.plugin.frobnicate");
+      };
+
+      window.addEventListener("message", function (e) {
+        if (e.source !== window.parent) return;
+        var d = e.data || {};
+        if (d.type !== "starport.plugin.response") return;
+        if (!pending[d.requestId]) return;
+        var asked = pending[d.requestId];
+        delete pending[d.requestId];
+        var r = d.result;
+        if (r && r.ok) {
+          status.textContent = "ok ← " + asked;
+          show(JSON.stringify(r.data, null, 2), false);
+        } else if (r && r.error) {
+          status.textContent = "refused ← " + asked;
+          show(r.error.code + "\n" + r.error.message, true);
+        } else {
+          status.textContent = "no response";
+          show("(no response)", true);
+        }
+      }, false);
+    })();
+  </script>
+</body>
+</html>

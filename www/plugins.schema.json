@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://starportwallet.app/plugins.schema.json",
+  "title": "Starport plugin manifest",
+  "description": "Declarative contract for Starport plugins. A plugin is either a `config` manifest our own code interprets, or a `sandbox` iframe talking over postMessage with no extension APIs. No plugin may sign, approve, or move funds; it may only propose. sandboxUrl is only valid for `sandbox` plugins and must be an https URL on the curated allowlist (or an extension-internal /plugins/ sandbox page).",
+  "type": "object",
+  "required": ["id", "name", "version", "description", "type", "permissions"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable, unique plugin identifier (reverse-DNS style recommended)."
+    },
+    "name": { "type": "string", "description": "Human-readable plugin name." },
+    "version": { "type": "string", "description": "Semver-ish version string." },
+    "description": { "type": "string", "description": "What the plugin does, in plain language." },
+    "icon": { "type": "string", "description": "Optional icon URL or data URI." },
+    "type": {
+      "type": "string",
+      "enum": ["config", "sandbox"],
+      "description": "config = declarative manifest our code interprets; sandbox = isolated iframe over postMessage."
+    },
+    "permissions": {
+      "type": "array",
+      "description": "Read-only capabilities requested by the plugin.",
+      "items": {
+        "type": "string",
+        "enum": ["read-balances", "read-metadata", "propose-transaction", "open-url"]
+      },
+      "uniqueItems": true
+    },
+    "config": {
+      "type": "object",
+      "description": "Declarative configuration for `config` plugins.",
+      "properties": {
+        "rpc": { "type": "string" },
+        "endpoints": { "type": "array", "items": { "type": "string" } },
+        "prompt": { "type": "string" },
+        "defaults": { "type": "object" }
+      }
+    },
+    "sandboxUrl": {
+      "type": "string",
+      "description": "For `sandbox` plugins only. Must be an https URL on the allowlist, or an extension-internal /plugins/ sandbox page. javascript:, data:, file: and http: are always rejected."
+    }
+  }
+}

@@ -17,6 +17,9 @@ android {
     namespace = "io.starport.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
+        // -PnoSecure=true builds a screenshot-capable APK for testers.
+        // Production builds always set FLAG_SECURE.
+        buildConfigField "boolean", "NO_SECURE", (project.hasProperty('noSecure') ? 'true' : 'false')
         applicationId "io.starport.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
@@ -24,8 +27,8 @@ android {
         // (package.json / www/manifest.json carry 0.1.0[.26]); versionCode
         // is the Play Store monotonic integer and starts at 1 for the
         // first upload.
-        versionCode 1
-        versionName "0.1.0"
+        versionCode 49
+        versionName "0.6.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -43,6 +46,8 @@ android {
             }
         }
     }
+
+    buildFeatures { buildConfig true }
 
     buildTypes {
         release {
@@ -99,6 +104,8 @@ dependencies {
     implementation "androidx.security:security-crypto:$androidxSecurityCryptoVersion"
     // BiometricPrompt (fingerprint/face) for biometric vault unlock.
     implementation "androidx.biometric:biometric:$androidxBiometricVersion"
+    // WebViewAssetLoader + document-start script injection for the dApp browser.
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
