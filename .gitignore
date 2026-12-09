@@ -25,3 +25,18 @@ android/app/src/main/assets/capacitor.config.json
 *.jks
 keystore.properties
 starport-keys/
+
+# ios build outputs / local config (SPM build; keep these out of git)
+ios/App/Pods/
+ios/App/build/
+ios/App/output/
+ios/App/DerivedData/
+**/DerivedData/
+**/xcuserdata/
+*.xcarchive
+*.ipa
+
+# Apple signing material — NEVER commit
+*.mobileprovision
+*.p12
+*.p8
