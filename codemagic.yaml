@@ -1,38 +1,32 @@
-# Codemagic CI for Starport iOS (this repo holds the mobile sources directly).
+# Codemagic CI for Starport iOS.
+# Signing is automatic: the Apple Developer Portal integration holds the
+# App Store Connect API key, so Codemagic fetches the distribution certificate
+# and the App Store profile itself. No certificate or profile variables needed.
 workflows:
   ios-testflight:
     name: Starport iOS -> TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
-      # Variables are defined directly in the app (App settings → Environment
-      # variables) rather than in groups, so no group setup is required.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: io.starport.mobile
       vars:
         XCODE_PROJECT: "App.xcodeproj"
         XCODE_SCHEME: "App"
     scripts:
-      - name: Install signing certificate
+      - name: Show signing context
         script: |
-          printf '%s' "$BUILD_CERTIFICATE_BASE64" | python3 -c "import base64,sys;open('/tmp/cert.p12','wb').write(base64.b64decode(sys.stdin.read()))"
-          ls -l /tmp/cert.p12 && shasum -a 256 /tmp/cert.p12 | cut -c1-16
-          keychain initialize
-          keychain add-certificates --certificate /tmp/cert.p12 --certificate-password "$P12_PASSWORD"
-      - name: Install provisioning profile
+          xcode-project detect-bundle-id --project ios/App/App.xcodeproj || true
+      - name: Fetch profiles and build ipa
         script: |
-          PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
-          mkdir -p "$PP_DIR"
-          printf '%s' "$PROVISIONING_PROFILE_BASE64" | python3 -c "import base64,sys;open('$PP_DIR/starport.mobileprovision','wb').write(base64.b64decode(sys.stdin.read()))"
-          ls -l "$PP_DIR/starport.mobileprovision"
-      - name: Build ipa
-        script: |
-          cd ios/App
           xcode-project use-profiles
+          cd ios/App
           xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
     artifacts:
       - ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
-        api_key: $APPSTORE_API_KEY_P8
-        key_id: $APPSTORE_API_KEY_ID
-        issuer_id: $APPSTORE_API_ISSUER_ID
+        auth: integration
         submit_to_testflight: true
