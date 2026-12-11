@@ -25,10 +25,13 @@ workflows:
       - name: Resolve signing files
         script: |
           xcode-project use-profiles
-      - name: Install node packages (local SPM deps live in node_modules)
+      - name: Install node packages and sync web assets
         script: |
-          if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
           ls node_modules/@capacitor
+          npx cap sync ios
+          ls -la ios/App/App/public | head -5
+          ls -la ios/App/App/capacitor.config.json ios/App/App/config.xml
       - name: Archive
         script: |
           cd ios/App
