@@ -1,7 +1,5 @@
-# Codemagic CI for Starport iOS.
-# Signing is automatic: the Apple Developer Portal integration holds the
-# App Store Connect API key, so Codemagic fetches the distribution certificate
-# and the App Store profile itself. No certificate or profile variables needed.
+# Codemagic CI for Starport iOS — explicit xcodebuild instead of the CLI
+# wrapper, so failures print the real compiler/tool error.
 workflows:
   ios-testflight:
     name: Starport iOS -> TestFlight
@@ -17,22 +15,48 @@ workflows:
         XCODE_PROJECT: "App.xcodeproj"
         XCODE_SCHEME: "App"
     scripts:
-      - name: Diagnostics (project, schemes, settings)
+      - name: Diagnostics
         script: |
           set +e
-          echo "== xcodebuild -version"; xcodebuild -version
-          echo "== ls ios/App"; ls -la ios/App
-          echo "== schemes"; xcodebuild -list -project ios/App/App.xcodeproj 2>&1 | tail -40
-          echo "== showBuildSettings"; cd ios/App && xcodebuild -project App.xcodeproj -scheme App -config Release -showBuildSettings 2>&1 | tail -40
-          echo "== done diagnostics"
-      - name: Fetch profiles and build ipa
+          xcodebuild -version
+          ls -la ios/App
+          xcodebuild -list -project ios/App/App.xcodeproj 2>&1 | tail -30
+          echo "== diagnostics end"
+      - name: Resolve signing files
         script: |
           xcode-project use-profiles
+      - name: Archive
+        script: |
           cd ios/App
-          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
+          set -o pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/App.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=W6A9PSFQZA \
+            PROVISIONING_PROFILE_SPECIFIER="Starport App Store" \
+            archive 2>&1 | tee /tmp/archive.log | tail -80
+      - name: Export ipa
+        script: |
+          cat > /tmp/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store</string>
+            <key>teamID</key><string>W6A9PSFQZA</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict>
+              <key>io.starport.mobile</key><string>Starport App Store</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$CM_BUILD_DIR/App.xcarchive" \
+            -exportOptionsPlist /tmp/export.plist \
+            -exportPath "$CM_BUILD_DIR/ipa" 2>&1 | tail -40
     artifacts:
-      - ios/App/build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
+      - $CM_BUILD_DIR/ipa/*.ipa
+      - /tmp/archive.log
     publishing:
       app_store_connect:
         auth: integration
