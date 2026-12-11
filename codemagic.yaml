@@ -17,9 +17,14 @@ workflows:
         XCODE_PROJECT: "App.xcodeproj"
         XCODE_SCHEME: "App"
     scripts:
-      - name: Show signing context
+      - name: Diagnostics (project, schemes, settings)
         script: |
-          xcode-project detect-bundle-id --project ios/App/App.xcodeproj || true
+          set +e
+          echo "== xcodebuild -version"; xcodebuild -version
+          echo "== ls ios/App"; ls -la ios/App
+          echo "== schemes"; xcodebuild -list -project ios/App/App.xcodeproj 2>&1 | tail -40
+          echo "== showBuildSettings"; cd ios/App && xcodebuild -project App.xcodeproj -scheme App -config Release -showBuildSettings 2>&1 | tail -40
+          echo "== done diagnostics"
       - name: Fetch profiles and build ipa
         script: |
           xcode-project use-profiles
