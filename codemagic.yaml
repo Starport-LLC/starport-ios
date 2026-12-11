@@ -13,14 +13,14 @@ workflows:
     scripts:
       - name: Install signing certificate
         script: |
-          echo "$BUILD_CERTIFICATE_BASE64" | base64 --decode > /tmp/cert.p12
+          echo "$BUILD_CERTIFICATE_BASE64" | openssl base64 -d -A > /tmp/cert.p12
           keychain initialize
           keychain add-certificates --certificate /tmp/cert.p12 --certificate-password "$P12_PASSWORD"
       - name: Install provisioning profile
         script: |
           PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
           mkdir -p "$PP_DIR"
-          echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PP_DIR/starport.mobileprovision"
+          echo "$PROVISIONING_PROFILE_BASE64" | openssl base64 -d -A > "$PP_DIR/starport.mobileprovision"
       - name: Build ipa
         script: |
           cd ios/App
