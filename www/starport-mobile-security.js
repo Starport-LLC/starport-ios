@@ -77,6 +77,37 @@
   function storage() { try { return (globalThis.chrome && globalThis.chrome.storage) || null; } catch (e) { return null; } }
   function hasNative() { return !!plugin(); }
 
+  // Host gating: the SAME web layer drives Android and iOS, but iOS asks for
+  // Face ID (LocalAuthentication) while Android presents a fingerprint prompt.
+  // The copy is gated by the Capacitor bridge's platform, never user-agent.
+  function platform() {
+    try { return (cap() && typeof cap().getPlatform === 'function') ? String(cap().getPlatform()) : ''; } catch (e) { return ''; }
+  }
+  // The biometric display name comes from the REPORTED biometry type, never a
+  // platform guess. iOS reports Touch ID on an SE-class device (biometryType ==
+  // fingerprint) and Face ID otherwise; Android's BiometricPrompt does not
+  // distinguish face vs print, so it always says "fingerprint". `bioNameCache`
+  // is filled by bioCapability() once the plugin answers, so the correct name
+  // is used everywhere it appears (unlock button, banners, the Settings row).
+  // Until then the platform default is only a first paint — every surface that
+  // matters is re-rendered once the capability check returns.
+  var bioNameCache = null;
+  function bioName() {
+    if (bioNameCache) return bioNameCache;
+    return platform() === 'ios' ? 'Face ID' : 'fingerprint';
+  }
+  function bioNameCap() {
+    var n = bioName();
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : n;
+  }
+  function bioNameFor(isIOS, isAvail) {
+    if (!isIOS) return 'fingerprint';
+    var b = isAvail && isAvail.biometry;
+    if (b === 'fingerprint') return 'Touch ID';
+    if (b === 'face') return 'Face ID';
+    return 'Face ID'; // none/unknown -> iOS default (Face ID is the common case)
+  }
+
   function addNativeListener(name, fn) {
     try {
       if (cap() && typeof cap().addListener === 'function') {
@@ -297,12 +328,83 @@
     } catch (e) {}
   }, true);
 
-  function bioState() {
+  // ---- biometric capability: the honest four-state model ------------------
+  // Normalise the raw platform answers into one of four states:
+  //   enrolled      — hardware present AND a biometric is enrolled
+  //   no_enrollment — hardware present but nothing enrolled
+  //   no_hardware   — no biometric hardware at all
+  //   unavailable   — plugin missing / call failed
+  // The returned `disabled` and `caption` drive the Settings row's `disabled`
+  // attribute and caption text; `name` is the REPORTED biometry type.
+  function resolveBioSetting(isIOS, canAuth, isAvail) {
+    var name = bioNameFor(isIOS, isAvail);
+    var title = 'Unlock with ' + name;
+    if (!canAuth) {
+      return { state: 'unavailable', name: name, title: title, disabled: true,
+               caption: "Biometric unlock isn't available in this build." };
+    }
+    if (canAuth.available === true) {
+      return { state: 'enrolled', name: name, title: title, disabled: false,
+               caption: canAuth.enabled ? 'On' : 'Off', enabled: !!canAuth.enabled };
+    }
+    var st;
+    if (isIOS) {
+      var b = isAvail && isAvail.biometry;
+      if (b === 'none') st = 'no_hardware';
+      else if (b === 'face' || b === 'fingerprint') st = 'no_enrollment';
+      else st = (canAuth.statusName === 'NO_HARDWARE' || canAuth.statusName === 'UNSUPPORTED') ? 'no_hardware' : 'no_enrollment';
+    } else {
+      var sn = canAuth.statusName;
+      if (sn === 'NO_HARDWARE' || sn === 'UNSUPPORTED') st = 'no_hardware';
+      else if (sn === 'NONE_ENROLLED') st = 'no_enrollment';
+      else st = 'unavailable';
+    }
+    var caption;
+    if (st === 'no_hardware') caption = isIOS ? ('This device has no ' + name + '.') : 'This device has no fingerprint sensor.';
+    else if (st === 'no_enrollment') caption = isIOS ? ('Set up ' + name + ' in iOS Settings.') : 'Add a fingerprint in Android Settings.';
+    else caption = "Biometric unlock isn't available in this build.";
+    return { state: st, name: name, title: title, disabled: true, caption: caption };
+  }
+
+  function safeCall(fn) {
     return new Promise(function (resolve) {
-      var p = plugin();
-      if (!p || typeof p.canAuthenticate !== 'function') return resolve(null);
-      try { Promise.resolve(p.canAuthenticate()).then(resolve).catch(function () { resolve(null); }); }
+      if (!fn) return resolve(null);
+      try { Promise.resolve(fn()).then(resolve).catch(function () { resolve(null); }); }
       catch (e) { resolve(null); }
+    });
+  }
+
+  // Cached result of the last capability check. It is warmed the first time any
+  // biometric surface needs it (unlock button / offer / Settings row) so
+  // bioName() is correct before any of them renders.
+  var bioCapCache = null;
+  function bioCapability() {
+    var p = plugin();
+    var isIOS = platform() === 'ios';
+    if (!p) {
+      var res0 = resolveBioSetting(isIOS, null, null);
+      bioNameCache = res0.name;
+      bioCapCache = res0;
+      return Promise.resolve(res0);
+    }
+    var canP = safeCall(function () { return typeof p.canAuthenticate === 'function' ? p.canAuthenticate() : null; });
+    var availP = isIOS ? safeCall(function () { return typeof p.isAvailable === 'function' ? p.isAvailable() : null; }) : Promise.resolve(null);
+    return Promise.all([canP, availP]).then(function (r) {
+      var res = resolveBioSetting(isIOS, r[0], r[1]);
+      bioNameCache = res.name;
+      bioCapCache = res;
+      return res;
+    });
+  }
+
+  function bioState() {
+    return bioCapability().then(function (res) {
+      return {
+        available: res.state === 'enrolled',
+        enabled: res.state === 'enrolled' && res.enabled,
+        state: res.state,
+        name: res.name
+      };
     });
   }
 
@@ -318,12 +420,13 @@
         // Enrollment changed / key gone: forget biometrics, tell the user, keep password.
         try { p.disableBiometric(); } catch (e) {}
         removeBiometricButton();
+        refreshBioSetting();
         showBanner({
           id: 'bio-invalid',
           tone: 'warn',
-          title: 'Fingerprint unlock needs to be set up again',
-          body: 'Your biometric data changed, so the saved fingerprint unlock was reset. ' +
-            'Unlock with your password, then re-enable fingerprint.',
+          title: bioNameCap() + ' unlock needs to be set up again',
+          body: 'Your biometric data changed, so the saved ' + bioName() + ' unlock was reset. ' +
+            'Unlock with your password, then re-enable ' + bioName() + '.',
           actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-invalid'); } }],
           timeoutMs: 15000
         });
@@ -348,41 +451,68 @@
   function enableBiometric() {
     var p = plugin();
     if (!p || typeof p.enrollBiometric !== 'function') return;
-    if (!capturedPassword) {
-      showBanner({
-        id: 'bio-needpw',
-        tone: 'info',
-        title: 'Unlock with your password first',
-        body: 'Enter your password once, then enable fingerprint unlock from here.',
-        actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-needpw'); } }],
-        timeoutMs: 8000
-      });
-      return;
-    }
-    log('enrolling biometric');
-    Promise.resolve(p.enrollBiometric({ password: capturedPassword })).then(function (res) {
-      hideBanner('bio-offer');
-      if (res && res.ok) {
-        showBanner({
-          id: 'bio-ok',
-          tone: 'ok',
-          title: 'Fingerprint unlock enabled',
-          body: 'You can now unlock with your fingerprint. Your password still works.',
-          actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-ok'); } }],
-          timeoutMs: 6000
-        });
-      } else {
+    // ONE modal at a time: dismiss the offer before opening anything else, so
+    // the password prompt / OS biometric prompt never stack behind it.
+    hideBanner('bio-offer');
+
+    function doEnroll(password) {
+      if (!password) {
+        // The user cancelled the password confirmation — return to the previous
+        // screen with the toggle off and nothing orphaned.
+        return;
+      }
+      log('enrolling biometric');
+      Promise.resolve(p.enrollBiometric({ password: password })).then(function (res) {
+        if (res && res.ok) {
+          showBanner({
+            id: 'bio-ok',
+            tone: 'ok',
+            title: bioNameCap() + ' unlock enabled',
+            body: 'You can now unlock with ' + bioName() + '. Your password still works.',
+            actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-ok'); } }],
+            timeoutMs: 6000
+          });
+          refreshBioSetting();
+        } else {
+          var code = res && res.code;
+          // The user dismissed the OS prompt (or it timed out): quietly return
+          // to the previous screen, toggle stays off, no nag banner.
+          if (code === 'USER_CANCELED' || code === 'NEGATIVE_BUTTON' || code === 'CANCELED' || code === 'TIMEOUT') return;
+          showBanner({
+            id: 'bio-fail',
+            tone: 'warn',
+            title: 'Could not enable ' + bioName() + ' unlock',
+            body: code ? ('Reason: ' + code) : 'Try again later.',
+            actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-fail'); } }],
+            timeoutMs: 8000
+          });
+          var o = {}; o[FLAG_BIO_DISMISSED] = true; storeSet(o);
+        }
+      }).catch(function (e) {
+        log('enrollBiometric error', e);
         showBanner({
           id: 'bio-fail',
           tone: 'warn',
-          title: 'Could not enable fingerprint unlock',
-          body: (res && res.code) ? ('Reason: ' + res.code) : 'Try again later.',
+          title: 'Could not enable ' + bioName() + ' unlock',
+          body: 'Try again later.',
           actions: [{ label: 'OK', primary: true, onClick: function () { hideBanner('bio-fail'); } }],
           timeoutMs: 8000
         });
-        var o = {}; o[FLAG_BIO_DISMISSED] = true; storeSet(o);
-      }
-    }).catch(function (e) { log('enrollBiometric error', e); });
+      });
+    }
+
+    if (capturedPassword) {
+      // Password was just confirmed at creation/unlock — proceed straight to the
+      // OS biometric prompt (the intended order's "confirm password" step was
+      // satisfied the moment it was typed).
+      var pw = capturedPassword;
+      capturedPassword = null;
+      doEnroll(pw);
+      return;
+    }
+    // Confirm the wallet password first: enable → confirm password → OS prompt.
+    // Cancel at this step returns cleanly to the previous screen.
+    promptForPassword(doEnroll);
   }
 
   function maybeOfferBiometric() {
@@ -394,17 +524,22 @@
         showBanner({
           id: 'bio-offer',
           tone: 'info',
-          title: 'Enable fingerprint unlock?',
-          body: 'Unlock Starport with your fingerprint instead of typing your password. ' +
+          title: 'Enable ' + bioName() + ' unlock?',
+          body: 'Unlock Starport with ' + bioName() + ' instead of typing your password. ' +
             'Your password remains a fallback.',
           actions: [
             { label: 'Enable', primary: true, onClick: function () { enableBiometric(); } },
-            { label: 'Not now', onClick: function () { var o = {}; o[FLAG_BIO_DISMISSED] = true; storeSet(o); hideBanner('bio-offer'); } }
+            { label: 'Not now', onClick: function () { var o = {}; o[FLAG_BIO_DISMISSED] = true; storeSet(o); capturedPassword = null; hideBanner('bio-offer'); } }
           ]
         });
       });
     });
   }
+
+  // The wallet's first-run sequencing calls __starportSecurity.offerBiometric()
+  // only AFTER the "which chains to load" disclosure resolves, so the offer can
+  // never stack on top of it.
+  function offerBiometric() { maybeOfferBiometric(); }
 
   function removeBiometricButton() {
     var b = document.getElementById('starport-bio-unlock');
@@ -431,7 +566,7 @@
         'display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;' +
         'padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);' +
         'background:rgba(255,255,255,.06);color:inherit;font:inherit;font-weight:600;cursor:pointer;');
-      btn.innerHTML = '\uD83D\uDD12 Unlock with fingerprint';
+      btn.innerHTML = '\uD83D\uDD12 Unlock with ' + bioName();
       btn.addEventListener('click', function (e) { e.preventDefault(); unlockViaBiometric(); });
       if (wrap && wrap.parentNode === pw.parentNode) {
         pw.parentNode.insertBefore(btn, wrap.nextSibling);
@@ -440,6 +575,91 @@
       }
       log('biometric unlock button injected');
     });
+  }
+
+  // ======================================================================
+  // Settings row — "Unlock with fingerprint / Face ID" toggle, honest about
+  // device capability. The password fallback stays visible regardless, and the
+  // settings screen never blocks on the plugin: the row renders enabled, then
+  // is corrected (disabled + reason caption) when the check returns.
+  // ======================================================================
+  function ensureBioStyle() {
+    if (document.getElementById('starport-bio-style')) return;
+    var st = document.createElement('style');
+    st.id = 'starport-bio-style';
+    st.textContent =
+      '.starport-bio-toggle{display:inline-block;width:40px;height:22px;border-radius:11px;position:relative;background:#3a3f4a;flex:none;transition:background .15s ease;}' +
+      '.starport-bio-toggle.on{background:#3ddc84;}' +
+      '.starport-bio-knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s ease;}' +
+      '.starport-bio-toggle.on .starport-bio-knob{left:20px;}' +
+      '#starport-bio-setting[disabled]{opacity:.5;cursor:not-allowed;}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function setBioSettingState(row, res) {
+    if (!row) return;
+    row.disabled = !!res.disabled;
+    if (res.disabled) row.setAttribute('aria-disabled', 'true');
+    else row.removeAttribute('aria-disabled');
+    var t = row.querySelector ? row.querySelector('.starport-bio-toggle') : null;
+    if (t && t.classList) t.classList.toggle('on', !res.disabled && res.enabled === true);
+  }
+
+  function renderBioSetting(res) {
+    var row = document.getElementById('starport-bio-setting');
+    if (!row) return;
+    var title = document.getElementById('starport-bio-title');
+    var cap = document.getElementById('starport-bio-caption');
+    if (title) title.textContent = res.title;
+    if (cap) cap.textContent = res.caption;
+    setBioSettingState(row, res);
+  }
+
+  function refreshBioSetting() {
+    bioCapability().then(renderBioSetting);
+  }
+
+  function removeBioSetting() {
+    var b = document.getElementById('starport-bio-setting');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+  }
+
+  function onBioSettingToggle() {
+    if (bioCapCache && bioCapCache.state !== 'enrolled') return;
+    if (bioCapCache && bioCapCache.enabled) {
+      var p = plugin();
+      if (p && typeof p.disableBiometric === 'function') {
+        try {
+          Promise.resolve(p.disableBiometric()).then(refreshBioSetting).catch(function () {});
+        } catch (e) {}
+      }
+    } else {
+      enableBiometric();
+    }
+  }
+
+  function injectBioSetting() {
+    var lock = document.getElementById('s-lock');
+    if (!lock) { removeBioSetting(); return; }
+    if (document.getElementById('starport-bio-setting')) return;
+    ensureBioStyle();
+    var row = document.createElement('button');
+    row.id = 'starport-bio-setting';
+    row.type = 'button';
+    row.className = 'setting-row';
+    row.setAttribute('style', 'text-align:left;');
+    row.innerHTML =
+      '<span><strong id="starport-bio-title">Unlock with ' + bioName() + '</strong>' +
+      '<small id="starport-bio-caption">\u2026</small></span>' +
+      '<span class="starport-bio-toggle" aria-hidden="true"><span class="starport-bio-knob"></span></span>';
+    // Optimistic: render enabled so the settings screen never waits on the
+    // plugin; the real state (including disabled + reason caption) lands when
+    // the capability check returns.
+    row.disabled = false;
+    if (lock.nextSibling) lock.parentNode.insertBefore(row, lock.nextSibling);
+    else lock.parentNode.appendChild(row);
+    row.addEventListener('click', function (e) { e.preventDefault(); onBioSettingToggle(); });
+    bioCapability().then(renderBioSetting);
   }
 
   // ======================================================================
@@ -495,11 +715,57 @@
     if (b && b.parentNode) b.parentNode.removeChild(b);
   }
 
+  // A REAL password prompt for the "confirm wallet password" step. Replaces the
+  // old passive "unlock with your password first" banner, which had no input and
+  // left the user stuck. Resolves via onDone(pw) — null means cancelled.
+  function promptForPassword(onDone) {
+    if (!document.body) { document.addEventListener('DOMContentLoaded', function () { promptForPassword(onDone); }, { once: true }); return; }
+    hideBanner('bio-confirmpw');
+    var box = document.createElement('div');
+    box.id = 'starport-sec-banner-bio-confirmpw';
+    box.setAttribute('style',
+      'pointer-events:auto;background:#141a2a;border:1px solid #6b8cff;border-radius:12px;' +
+      'padding:12px 14px;color:#f2f2f2;font:14px/1.35 -apple-system,Roboto,system-ui,sans-serif;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:520px;margin:0 auto;width:100%;');
+    box.innerHTML =
+      '<div style="font-weight:700;margin-bottom:4px;">Confirm your password</div>' +
+      '<div style="opacity:.92;margin-bottom:10px;">Enter your wallet password to enable ' + bioName() + ' unlock.</div>' +
+      '<input data-bio-pw type="password" placeholder="Wallet password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#f2f2f2;font:inherit;margin-bottom:10px;" />' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;" data-actions></div>';
+    var actions = box.querySelector('[data-actions]');
+    var inp = box.querySelector('[data-bio-pw]');
+    function button(label, primary, fn) {
+      var b = document.createElement('button');
+      b.textContent = label;
+      b.setAttribute('style',
+        'padding:7px 12px;border-radius:9px;border:1px solid ' + (primary ? '#6b8cff' : 'rgba(255,255,255,.3)') + ';' +
+        'background:' + (primary ? '#6b8cff' : 'transparent') + ';color:' + (primary ? '#0b0b0b' : '#f2f2f2') + ';' +
+        'font:inherit;font-weight:600;cursor:pointer;');
+      b.addEventListener('click', fn);
+      actions.appendChild(b);
+      return b;
+    }
+    var settled = false;
+    function finish(val) {
+      if (settled) return;
+      settled = true;
+      hideBanner('bio-confirmpw');
+      onDone(val);
+    }
+    button('Cancel', false, function () { finish(null); });
+    button('Confirm', true, function () { finish(inp.value); });
+    inp.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(inp.value); }
+      if (ev.key === 'Escape') { ev.preventDefault(); finish(null); }
+    });
+    bannerHost().appendChild(box);
+    inp.focus();
+  }
+
   // ======================================================================
   // Screen observation — inject the biometric button on the unlock screen,
   // offer enrollment once Home renders. popup.js is untouched.
   // ======================================================================
-  var sawHome = false;
   function observeRoot() {
     if (!document.body) { document.addEventListener('DOMContentLoaded', observeRoot, { once: true }); return; }
     var root = document.getElementById('root');
@@ -511,14 +777,14 @@
       } else {
         removeBiometricButton();
       }
-      var onHome = !!document.querySelector('#rows');
-      if (onHome && !sawHome) {
-        sawHome = true;
-        maybeOfferBiometric();
-        capturedPassword = null; // don't keep it around after unlock
-      } else if (!onHome) {
-        sawHome = false;
-      }
+      injectBioSetting();
+      // The biometric ENROLMENT offer is no longer triggered here. It is driven
+      // by the wallet's own first-run sequencing: popup.js calls
+      // __starportSecurity.offerBiometric() only AFTER the "which chains to load"
+      // disclosure resolves, so the offer can never stack on top of it.
+      // capturedPassword is intentionally NOT cleared here — it is kept through
+      // the offer window (cleared on lock / enable / dismiss) so first-run
+      // enrolment can use the password the user just created.
     };
     try {
       new MutationObserver(scan).observe(root, { childList: true, subtree: true });
@@ -527,9 +793,11 @@
   }
   observeRoot();
 
-  // Kick off the (one-time) root warning early.
-  if (document.body) { setTimeout(checkIntegrity, 1200); }
-  else { document.addEventListener('DOMContentLoaded', function () { setTimeout(checkIntegrity, 1200); }, { once: true }); }
+  // Kick off the (one-time) root warning early, and warm the biometric
+  // capability cache so bioName() is correct before any banner/button/row uses
+  // it.
+  if (document.body) { setTimeout(checkIntegrity, 1200); setTimeout(function () { bioCapability(); }, 800); }
+  else { document.addEventListener('DOMContentLoaded', function () { setTimeout(checkIntegrity, 1200); setTimeout(function () { bioCapability(); }, 800); }, { once: true }); }
 
   // ======================================================================
   // Test/diagnostic hooks (used by the emulator CDP verification harness).
@@ -540,9 +808,16 @@
     setBannerDismissedFlags: function () { var o = {}; o[FLAG_INTEGRITY_WARNED] = true; o[FLAG_BIO_DISMISSED] = true; storeSet(o); },
     setPasswordCandidate: function (pw) { capturedPassword = pw; },
     enableBiometric: enableBiometric,
+    offerBiometric: offerBiometric,
     unlockViaBiometric: unlockViaBiometric,
+    resolveBioSetting: resolveBioSetting,
+    bioNameFor: bioNameFor,
+    bioCapability: bioCapability,
+    injectBioSetting: injectBioSetting,
+    renderBioSetting: renderBioSetting,
+    refreshBioSetting: refreshBioSetting,
     dismissAllBanners: function () {
-      ['integrity', 'bio-offer', 'bio-ok', 'bio-fail', 'bio-invalid', 'bio-needpw'].forEach(hideBanner);
+      ['integrity', 'bio-offer', 'bio-ok', 'bio-fail', 'bio-invalid', 'bio-confirmpw'].forEach(hideBanner);
     },
     __setClipClearForTest: function (ms) { CLIP_CLEAR_MS = ms; },
     config: function () {
@@ -552,7 +827,9 @@
         clipClearMs: CLIP_CLEAR_MS,
         lockCount: lockCount,
         hasNative: hasNative(),
-        capturedPasswordSet: !!capturedPassword
+        capturedPasswordSet: !!capturedPassword,
+        platform: platform(),
+        bioName: bioName()
       };
     },
     __setIdleForTest: function (ms) { IDLE_LOCK_MS = ms; resetIdle(); }
