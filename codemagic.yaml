@@ -1,70 +1,61 @@
-# Codemagic CI for Starport iOS — explicit xcodebuild instead of the CLI
-# wrapper, so failures print the real compiler/tool error.
+# Codemagic CI for Starport iOS (this repo holds the mobile sources directly).
 workflows:
   ios-testflight:
     name: Starport iOS -> TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 45
-    integrations:
-      app_store_connect: Starport CI
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: io.starport.mobile
+      # Variables are defined directly in the app (App settings → Environment
+      # variables) rather than in groups, so no group setup is required.
       vars:
         XCODE_PROJECT: "App.xcodeproj"
         XCODE_SCHEME: "App"
     scripts:
-      - name: Diagnostics
+      - name: Install signing certificate
         script: |
-          set +e
-          xcodebuild -version
-          ls -la ios/App
-          xcodebuild -list -project ios/App/App.xcodeproj 2>&1 | tail -30
-          echo "== diagnostics end"
-      - name: Resolve signing files
+          echo "$BUILD_CERTIFICATE_BASE64" | base64 --decode > /tmp/cert.p12
+          keychain initialize
+          keychain add-certificates --certificate /tmp/cert.p12 --certificate-password "$P12_PASSWORD"
+      - name: Install provisioning profile
         script: |
-          xcode-project use-profiles
-      - name: Install node packages and sync web assets
+          PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PP_DIR"
+          echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PP_DIR/starport.mobileprovision"
+      - name: Install JS deps and sync web layer into the iOS app
+        # Without this step the ipa ships whatever sits in ios/App/App/public
+        # (it was 0.1.0.65 while www/ was 0.1.0.80), and Package.swift's
+        # node_modules/@capacitor/preferences path does not exist on CI.
         script: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-          ls node_modules/@capacitor
+          npm ci
+          # Apple requires a strictly increasing CFBundleVersion per upload.
+          (cd ios/App && agvtool new-version -all "$(date -u +%Y%m%d%H%M)" || true)
+          # WalletConnect project ID for this build. Set STARPORT_WC_PROJECT_ID in
+          # App settings -> Environment variables (get one free at cloud.reown.com).
+          # Left unset, the build ships with WalletConnect switched off and says so.
+          if [ -n "$STARPORT_WC_PROJECT_ID" ]; then
+            printf 'globalThis.__STARPORT_WC_PROJECT_ID__ = globalThis.__STARPORT_WC_PROJECT_ID__ || %s;\n' "\"$STARPORT_WC_PROJECT_ID\"" > www/starport-config.js
+          fi
           npx cap sync ios
-          ls -la ios/App/App/public | head -5
-          ls -la ios/App/App/capacitor.config.json ios/App/App/config.xml
-      - name: Archive
+      - name: Force bundle version (diag)
+        script: |
+          echo "COMMIT: $(git rev-parse --short HEAD)"
+          cd ios/App
+          V="$(date -u +%Y%m%d%H%M)"
+          echo "TARGET VERSION: $V"
+          agvtool new-version -all "$V"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $V" App/Info.plist
+          echo "PLIST NOW:"; /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" App/Info.plist
+          echo "PROJECT NOW:"; grep -m1 CURRENT_PROJECT_VERSION App.xcodeproj/project.pbxproj
+      - name: Build ipa
         script: |
           cd ios/App
-          set -o pipefail
-          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$CM_BUILD_DIR/App.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM=W6A9PSFQZA \
-            PROVISIONING_PROFILE_SPECIFIER="Starport App Store" \
-            archive 2>&1 | tee /tmp/archive.log | tail -80
-      - name: Export ipa
-        script: |
-          cat > /tmp/export.plist <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store</string>
-            <key>teamID</key><string>W6A9PSFQZA</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>provisioningProfiles</key><dict>
-              <key>io.starport.mobile</key><string>Starport App Store</string>
-            </dict>
-            <key>uploadSymbols</key><true/>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$CM_BUILD_DIR/App.xcarchive" \
-            -exportOptionsPlist /tmp/export.plist \
-            -exportPath "$CM_BUILD_DIR/ipa" 2>&1 | tail -40
+          xcode-project use-profiles
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
     artifacts:
-      - $CM_BUILD_DIR/ipa/*.ipa
-      - /tmp/archive.log
+      - ios/App/build/ios/ipa/*.ipa
     publishing:
       app_store_connect:
-        auth: integration
+        api_key: $APPSTORE_API_KEY_P8
+        key_id: $APPSTORE_API_KEY_ID
+        issuer_id: $APPSTORE_API_ISSUER_ID
         submit_to_testflight: true
