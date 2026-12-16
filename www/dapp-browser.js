@@ -38,26 +38,28 @@
   // Curated sites, organised into intent sections. Hosts only — every entry
   // opens https://. `chain` is the tag shown on the card and matched by search.
   var SECTIONS = [
-    { title: 'Swap', items: [
-      { name: 'Uniswap', host: 'app.uniswap.org', chain: 'EVM' },
-      { name: 'Jupiter', host: 'jup.ag', chain: 'Solana' },
-      { name: 'Raydium', host: 'raydium.io', chain: 'Solana' }
-    ]},
-    { title: 'More DeFi', items: [
-      { name: 'Aerodrome', host: 'aerodrome.finance', chain: 'Base' },
-      { name: 'xDEX', host: 'app.xdex.xyz', chain: 'X1' }
-    ]},
-    { title: 'NFTs', items: [
-      { name: 'OpenSea', host: 'opensea.io', chain: 'EVM' },
-      { name: 'Magic Eden', host: 'magiceden.io', chain: 'Solana' }
-    ]},
-    { title: 'Bridge', items: [
-      { name: 'Portal Bridge', host: 'portalbridge.com', chain: 'Solana' },
-      { name: 'Jumper', host: 'jumper.exchange', chain: 'EVM' }
-    ]},
     { title: 'X1', items: [
       { name: 'SCR1B', host: 'scr1b.xyz', chain: 'X1' },
-      { name: 'X1 Explorer', host: 'explorer.x1.xyz', chain: 'X1' }
+      { name: 'XDEX', host: 'app.xdex.xyz', chain: 'X1' },
+      { name: 'Warp Bridge', host: 'bridge.x1.xyz', chain: 'X1' },
+      { name: 'X1 Docs', host: 'docs.x1.xyz', chain: 'X1' },
+      { name: 'X1 Explorer', host: 'explorer.mainnet.x1.xyz', chain: 'X1' }
+    ]},
+    { title: 'Swap', items: [
+      { name: 'Jupiter', host: 'jup.ag', chain: 'Solana' },
+      { name: 'Raydium', host: 'raydium.io', chain: 'Solana' },
+      { name: 'Uniswap', host: 'app.uniswap.org', chain: 'EVM' }
+    ]},
+    { title: 'Solana', items: [
+      { name: 'Magic Eden', host: 'magiceden.io', chain: 'Solana' },
+      { name: 'Portal Bridge', host: 'portalbridge.com', chain: 'Solana' }
+    ]},
+    { title: 'Base', items: [
+      { name: 'Aerodrome', host: 'aerodrome.finance', chain: 'Base' }
+    ]},
+    { title: 'Ethereum and EVM', items: [
+      { name: 'OpenSea', host: 'opensea.io', chain: 'EVM' },
+      { name: 'Jumper', host: 'jumper.exchange', chain: 'EVM' }
     ]}
   ];
   var KNOWN_HOSTS = {};   // host -> chain tag (quick lookup + recents tagging)
@@ -78,6 +80,7 @@
     'app.xdex.xyz': 'assets/dapp-icons/xdex.png',
     'scr1b.xyz': 'assets/dapp-icons/scr1b.svg',
     'explorer.x1.xyz': 'assets/dapp-icons/x1explorer.png',
+    'explorer.mainnet.x1.xyz': 'assets/dapp-icons/x1explorer.png',
     'portalbridge.com': 'assets/dapp-icons/portal.png',
     'jumper.exchange': 'assets/dapp-icons/jumper.png'
   };

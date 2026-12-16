@@ -426,8 +426,8 @@ body:not(:has(.bottom-nav)) #root > .row2:last-child > button:only-child{width:1
 .plug-perm{display:inline-block;font-size:10px;line-height:1.5;color:#e2edf4;background:#ffffff1f;border:1px solid #ffffff33;padding:1px 7px;border-radius:999px;margin:1px 3px 1px 0;vertical-align:middle}
 
 .explorer-bar{display:flex;align-items:stretch;gap:8px;margin:4px 0 8px}
-.explorer-bar input{flex:1 1 auto;min-width:0;margin:0}
-.explorer-bar button{flex:0 0 auto;min-width:76px;min-height:46px;margin:0}
+.explorer-bar input{flex:1 1 auto;width:auto;min-width:0;margin:0}
+.explorer-bar button{flex:0 0 auto;width:auto;min-width:76px;min-height:46px;margin:0;padding-left:16px;padding-right:16px}
 
 .fav-tile{border:1px solid var(--line);border-radius:14px;background:linear-gradient(120deg,#12232f,#0b1620);padding:6px;margin:6px 0}
 .fav-btn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-height:72px;padding:10px;margin:0;text-align:left;background:none;border:0;box-shadow:none;color:var(--ink);font-weight:400}

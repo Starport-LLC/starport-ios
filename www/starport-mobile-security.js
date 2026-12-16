@@ -67,9 +67,24 @@
   }
 
   function cap() { return globalThis.Capacitor || null; }
-  function plugin() {
-    try { return (cap() && cap().Plugins && cap().Plugins.SecureVault) || null; } catch (e) { return null; }
+  function __spVaultPlugin() {
+    // Android lists SecureVault in Capacitor.Plugins. iOS registers it as an
+    // app-local plugin (MainViewController), which Capacitor does not pre-list,
+    // so reach it through registerPlugin once the native side reports it.
+    try {
+      var C = globalThis.Capacitor;
+      if (!C) return null;
+      if (C.Plugins && C.Plugins.SecureVault) return C.Plugins.SecureVault;
+      if (globalThis.__spSecureVaultReg) return globalThis.__spSecureVaultReg;
+      if (typeof C.isPluginAvailable === 'function' && C.isPluginAvailable('SecureVault') &&
+          typeof C.registerPlugin === 'function') {
+        globalThis.__spSecureVaultReg = C.registerPlugin('SecureVault');
+        return globalThis.__spSecureVaultReg;
+      }
+    } catch (e) {}
+    return null;
   }
+  function plugin() { return __spVaultPlugin(); }
   function storage() { try { return (globalThis.chrome && globalThis.chrome.storage) || null; } catch (e) { return null; } }
   function hasNative() { return !!plugin(); }
 
@@ -345,7 +360,8 @@
     var title = 'Unlock with ' + name;
     if (!canAuth) {
       return { state: 'unavailable', name: name, title: title, disabled: true,
-               caption: "Biometric unlock isn't available in this build." };
+               caption: plugin() ? (name + " couldn't be checked. Close and reopen Starport to try again.")
+                                 : "Biometric unlock isn't available in this build." };
     }
     if (canAuth.available === true) {
       return { state: 'enrolled', name: name, title: title, disabled: false,

@@ -31,7 +31,23 @@
   function sget(keys) { return STORE ? STORE.get(keys).catch(function () { return {}; }) : Promise.resolve({}); }
   function sset(obj) { return STORE ? STORE.set(obj).catch(function () {}) : Promise.resolve(); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function plugin(name) { try { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins[name]; } catch (e) { return null; } }
+  // Android lists native plugins in Capacitor.Plugins. iOS registers the app's own
+  // plugins (StarportScanner) in MainViewController, which Capacitor does not
+  // pre-list, so reach those through registerPlugin once the native side reports them.
+  function plugin(name) {
+    try {
+      var C = window.Capacitor;
+      if (!C) return null;
+      if (C.Plugins && C.Plugins[name]) return C.Plugins[name];
+      var reg = window.__spPluginReg || (window.__spPluginReg = {});
+      if (reg[name]) return reg[name];
+      if (typeof C.isPluginAvailable === "function" && C.isPluginAvailable(name) && typeof C.registerPlugin === "function") {
+        reg[name] = C.registerPlugin(name);
+        return reg[name];
+      }
+    } catch (e) {}
+    return null;
+  }
   function toast(msg) {
     var t = document.createElement("div");
     t.className = "sp-toast"; t.setAttribute("role", "status"); t.textContent = msg;

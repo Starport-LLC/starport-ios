@@ -92,16 +92,24 @@
   // Same JS shape as Preferences (get/set/remove/clear/keys). Resolved lazily so a
   // not-yet-ready bridge is never latched onto. Absent on desktop/dev, where the
   // shim transparently falls back to plain Preferences (same as before).
-  function secureVault() {
+  function __spVaultPlugin() {
+    // Android lists SecureVault in Capacitor.Plugins. iOS registers it as an
+    // app-local plugin (MainViewController), which Capacitor does not pre-list,
+    // so reach it through registerPlugin once the native side reports it.
     try {
-      return (
-        (globalThis.Capacitor &&
-          globalThis.Capacitor.Plugins &&
-          globalThis.Capacitor.Plugins.SecureVault) ||
-        null
-      );
-    } catch (e) { return null; }
+      var C = globalThis.Capacitor;
+      if (!C) return null;
+      if (C.Plugins && C.Plugins.SecureVault) return C.Plugins.SecureVault;
+      if (globalThis.__spSecureVaultReg) return globalThis.__spSecureVaultReg;
+      if (typeof C.isPluginAvailable === 'function' && C.isPluginAvailable('SecureVault') &&
+          typeof C.registerPlugin === 'function') {
+        globalThis.__spSecureVaultReg = C.registerPlugin('SecureVault');
+        return globalThis.__spSecureVaultReg;
+      }
+    } catch (e) {}
+    return null;
   }
+  function secureVault() { return __spVaultPlugin(); }
   function waitForSecureVault(timeoutMs) {
     return new Promise(function (resolve) {
       var deadline = Date.now() + (timeoutMs || 0);

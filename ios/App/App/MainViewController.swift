@@ -8,6 +8,6 @@ class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(DappBrowserPlugin())
         bridge?.registerPluginInstance(QRScannerPlugin())
-        bridge?.registerPluginInstance(StarportBiometricsPlugin())
+        bridge?.registerPluginInstance(SecureVaultPlugin())
     }
 }
