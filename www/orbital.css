@@ -538,3 +538,14 @@ button.mini.danger{background:linear-gradient(135deg,#3a1b1b,#241010);border-col
 .acct-sheet-list{display:flex;flex-direction:column;margin-top:4px}
 .acct-sheet-list .brow{margin:4px 0}
 .acct-sheet-row[disabled]{opacity:.55;cursor:not-allowed}
+
+/* x1.ninja partner card (Explore) and chart credit, Dec 17 */
+.partner-card{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 12px;padding:12px 14px;text-align:left;background:transparent;border:2px solid #3b82f6;border-radius:12px;box-shadow:none;color:var(--ink);font-weight:400}
+.partner-card:hover{background:rgba(59,130,246,.08);filter:none}
+.partner-icon{flex:none;display:grid;place-items:center;width:28px;height:28px;color:#3b82f6}
+.partner-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.partner-name{font-size:15px;font-weight:600}
+.partner-sub{font-size:12.5px;color:var(--muted,#8a9bb0)}
+.partner-badge{flex:none;font-size:12px;font-weight:600;color:#60a5fa;background:rgba(59,130,246,.16);border-radius:999px;padding:4px 10px}
+.chartcredit{font-size:12px}
+.chartcredit svg{flex:none}

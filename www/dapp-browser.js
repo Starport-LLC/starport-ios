@@ -34,13 +34,15 @@
   var CHAIN_STATE_KEY = 'starport_chain_state';
   var ACTIVE_ACCOUNT_KEY = 'starport_active_account';
   var ACCOUNTS_KEY = 'starport_accounts';
-  var CHAINS = ['evm', 'solana', 'cardano', 'xrp'];
+  var CHAINS = ['evm', 'solana', 'cardano', 'xrp', 'sui'];
   // Curated sites, organised into intent sections. Hosts only — every entry
   // opens https://. `chain` is the tag shown on the card and matched by search.
   var SECTIONS = [
     { title: 'X1', items: [
-      { name: 'SCR1B', host: 'scr1b.xyz', chain: 'X1' },
+      // Partner, pinned first on every build (Tree City West's x1.ninja).
+      { name: 'x1.ninja', host: 'x1.ninja', chain: 'X1', partner: true, sub: 'X1 charts and token data' },
       { name: 'XDEX', host: 'app.xdex.xyz', chain: 'X1' },
+      { name: 'SCR1B', host: 'scr1b.xyz', chain: 'X1' },
       { name: 'Warp Bridge', host: 'bridge.x1.xyz', chain: 'X1' },
       { name: 'X1 Docs', host: 'docs.x1.xyz', chain: 'X1' },
       { name: 'X1 Explorer', host: 'explorer.mainnet.x1.xyz', chain: 'X1' }
@@ -66,6 +68,8 @@
   SECTIONS.forEach(function (sec) {
     sec.items.forEach(function (it) { KNOWN_HOSTS[it.host] = it.chain; });
   });
+  // Hosts a listed site sends you to (the Warp Bridge app lives on its own subdomain).
+  KNOWN_HOSTS['app.bridge.x1.xyz'] = 'X1';
   function isKnownHost(host) { return Object.prototype.hasOwnProperty.call(KNOWN_HOSTS, host); }
   function chainTagFor(host) { return KNOWN_HOSTS[host] || ''; }
   // Local brand marks for the curated set (nominative use — the icon only
@@ -229,8 +233,11 @@
       if (!g) return 'Not connected';
       var chains = [];
       if (g.solana) {
-        var cs = (await chrome.storage.local.get(CHAIN_STATE_KEY))[CHAIN_STATE_KEY] || {};
-        chains.push(cs.solanaNetwork === 'x1' ? 'X1' : 'Solana');
+        // Each site keeps its own network; X1 sites start on X1, other sites on Solana.
+        var sn = (await chrome.storage.local.get('starport_site_nets'))['starport_site_nets'] || {};
+        var net = sn[origin] && sn[origin].solana;
+        if (!net) { try { var hh = new URL(origin).hostname; net = /^(app\.xdex\.xyz|xdex\.xyz|scr1b\.xyz|www\.scr1b\.xyz|x1\.xyz)$/.test(hh) || /\.x1\.xyz$/.test(hh) ? 'x1' : 'solana'; } catch (e) { net = 'solana'; } }
+        chains.push(net === 'x1' ? 'X1' : 'Solana');
       }
       if (g.evm) chains.push('EVM');
       if (!chains.length) return 'Not connected';
@@ -588,6 +595,10 @@
       '#starport-br-sheet .row{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 2px;',
       'text-align:left;border-radius:10px}',
       '#starport-br-sheet .row:active{background:#141B3C}',
+      '#starport-br-sheet .row.partner{height:auto;min-height:64px;padding:10px 14px;margin:0 0 6px;border:2px solid #3b82f6;border-radius:12px}',
+      '#starport-br-sheet .partner-icon{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;color:#60a5fa}',
+      '#starport-br-sheet .partner-sub{font:400 12.5px/1.25 system-ui;color:#9AA6D6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .partner-badge{flex:none;font:600 12px/1 system-ui;color:#60a5fa;background:rgba(59,130,246,.18);border-radius:999px;padding:5px 10px}',
       '#starport-br-sheet .logo{width:32px;height:32px;border-radius:8px;flex:none;object-fit:contain}',
       '#starport-br-sheet .mark{flex:none;width:32px;height:32px;border-radius:8px;background:#141B3C;',
       'border:1px solid #2A3160;color:#C7D0FF;display:flex;align-items:center;justify-content:center;',
@@ -836,7 +847,20 @@
 
   // One curated site → a 56px row: 32px logo (or neutral letter tile), name on
   // line one, domain + chain chip on line two.
+  var SLIDERS_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3v6M6 15v6M12 3v2M12 11v10M18 3v10M18 19v2"/><circle cx="6" cy="12" r="2.5"/><circle cx="12" cy="8" r="2.5"/><circle cx="18" cy="16" r="2.5"/></svg>';
+  function partnerRow(s, err) {
+    var t = el('button', { 'class': 'row partner', type: 'button', 'aria-label': s.name + ', partner, ' + s.sub });
+    t.appendChild(elHtml('span', { 'class': 'partner-icon' }, SLIDERS_SVG));
+    var body = el('span', { 'class': 'row-body' });
+    body.appendChild(el('span', { 'class': 'row-name' }, s.name));
+    body.appendChild(el('span', { 'class': 'partner-sub' }, s.sub));
+    t.appendChild(body);
+    t.appendChild(el('span', { 'class': 'partner-badge' }, 'Partner'));
+    t.onclick = function () { launch('https://' + s.host, err); };
+    return t;
+  }
   function siteRow(s, err) {
+    if (s.partner) return partnerRow(s, err);
     var t = el('button', { 'class': 'row', type: 'button' });
     var ic = iconFor(s.host);
     if (ic) t.appendChild(el('img', { 'class': 'logo', src: ic, alt: '' }));
@@ -1053,7 +1077,7 @@
     // active SVM network changes.
     if (chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
       chrome.storage.onChanged.addListener(function (changes, area) {
-        if (area === 'local' && (changes[GRANTS_KEY] || changes[CHAIN_STATE_KEY] || changes[ACTIVE_ACCOUNT_KEY] || changes[ACCOUNTS_KEY])) {
+        if (area === 'local' && (changes[GRANTS_KEY] || changes[CHAIN_STATE_KEY] || changes['starport_site_nets'] || changes[ACTIVE_ACCOUNT_KEY] || changes[ACCOUNTS_KEY])) {
           pushConnection();
           if (sheetOpen()) renderSheet();
         }
