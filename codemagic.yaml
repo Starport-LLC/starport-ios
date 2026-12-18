@@ -35,6 +35,11 @@ workflows:
           # Apple needs a strictly increasing build number; use a UTC timestamp.
           (cd ios/App && agvtool new-version -all "$(date -u +%Y%m%d%H%M)" || true)
           grep -m1 CURRENT_PROJECT_VERSION ios/App/App.xcodeproj/project.pbxproj || true
+      - name: Check x1.ninja key presence
+        script: |
+          for f in www/popup.js ios/App/App/public/popup.js; do
+            if grep -q 'var X1NINJA_API_KEY="";' "$f"; then echo "$f: KEY EMPTY"; else echo "$f: KEY SET"; fi
+          done
       - name: Archive
         script: |
           cd ios/App
