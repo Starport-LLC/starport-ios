@@ -52,6 +52,9 @@
       { name: 'Raydium', host: 'raydium.io', chain: 'Solana' },
       { name: 'Uniswap', host: 'app.uniswap.org', chain: 'EVM' }
     ]},
+    { title: 'Trade', items: [
+      { name: 'Hyperliquid', host: 'app.hyperliquid.xyz', path: '/join/STARPORT', chain: 'Hyperliquid', sub: 'Perps and spot trading' }
+    ]},
     { title: 'Solana', items: [
       { name: 'Magic Eden', host: 'magiceden.io', chain: 'Solana' },
       { name: 'Portal Bridge', host: 'portalbridge.com', chain: 'Solana' }
@@ -856,7 +859,7 @@
     body.appendChild(el('span', { 'class': 'partner-sub' }, s.sub));
     t.appendChild(body);
     t.appendChild(el('span', { 'class': 'partner-badge' }, 'Partner'));
-    t.onclick = function () { launch('https://' + s.host, err); };
+    t.onclick = function () { launch('https://' + s.host + (s.path || ''), err); };
     return t;
   }
   function siteRow(s, err) {
@@ -872,7 +875,7 @@
     meta.appendChild(el('span', { 'class': 'chain' }, s.chain));
     body.appendChild(meta);
     t.appendChild(body);
-    t.onclick = function () { launch('https://' + s.host, err); };
+    t.onclick = function () { launch('https://' + s.host + (s.path || ''), err); };
     return t;
   }
 
